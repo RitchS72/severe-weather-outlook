@@ -1,0 +1,29 @@
+[
+{
+"day": "2026-12-13",
+"torn": {
+"reports": 0,
+"cells_hit": 0,
+"fc_sum": 3.0150000000000006,
+"brier": 4.438228080931944e-05,
+"src": "hrrr_spc",
+"brier_normal": 1.9236664622930717e-06
+},
+"hail": {
+"reports": 9,
+"cells_hit": 11,
+"fc_sum": 7.59,
+"brier": 0.0029151287553648075,
+"src": "hrrr_spc",
+"brier_normal": 0.00335334917228694
+},
+"wind": {
+"reports": 1,
+"cells_hit": 2,
+"fc_sum": 9.445,
+"brier": 0.0007221719803801349,
+"src": "hrrr",
+"brier_normal": 0.0006187385039852849
+}
+}
+]

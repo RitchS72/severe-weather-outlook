@@ -1,0 +1,42 @@
+#!/bin/bash
+# Hourly check: rebuild the Severe Weather Outlook map only when a new GEFS (daily) or HRRR (every 6 h) run is out.
+set -e
+SRC="$(cd "$(dirname "$0")" && pwd)"
+mkdir -p /home/claude/gefs /home/claude/grid /home/claude/hurr /home/claude/hrrr /home/claude/ecmwf
+cp "$SRC"/gefs/* /home/claude/gefs/; cp "$SRC"/grid/* /home/claude/grid/; cp "$SRC"/hurr/* /home/claude/hurr/; cp "$SRC"/hrrr/* /home/claude/hrrr/; cp "$SRC"/ecmwf/* /home/claude/ecmwf/ 2>/dev/null || true
+pip install --break-system-packages -q "scikit-learn==1.9.1" "numpy==2.5.3" scipy eccodes requests pyshp matplotlib >/dev/null 2>&1 || true
+cd /home/claude/grid
+NEW=$(python3 check_new.py)
+echo "$NEW"
+if [ -z "$NEW" ]; then echo "NO_UPDATE"; exit 0; fi
+GEFS=$(echo "$NEW" | awk '/^GEFS/{print $2}')
+HRRR_D=$(python3 -c "import json,os; print(json.load(open('state.json')).get('hrrr','').split(' ')[0] if os.path.exists('state.json') else '')")
+HRRR_C=$(python3 -c "import json,os; s=json.load(open('state.json')) if os.path.exists('state.json') else {}; print((s.get('hrrr','')+' ').split(' ')[1])")
+NH=$(echo "$NEW" | awk '/^HRRR/{print $2" "$3}')
+if [ -n "$NH" ]; then HRRR_D=${NH% *}; HRRR_C=${NH#* }; fi
+if [ -n "$GEFS" ] || [ ! -f pred_gefs.npz ]; then
+  if [ -f grid.json ]; then python3 score.py grid.json score_log.json || true; fi
+  OMP_NUM_THREADS=2 python3 predict_gefs.py $GEFS
+fi
+if [ -n "$HRRR_D" ]; then
+  PREV=$(python3 -c "import datetime as dt; t=dt.datetime.strptime('$HRRR_D $HRRR_C','%Y-%m-%d %H')-dt.timedelta(hours=6); print(t.strftime('%Y-%m-%d %H'))")
+  OMP_NUM_THREADS=2 python3 predict_hrrr.py $PREV "$HRRR_D" "$HRRR_C" || python3 predict_hrrr.py
+else python3 predict_hrrr.py; fi
+python3 nhc_live.py || true
+python3 enso_live.py || true
+python3 hourly.py || true
+RUNDATE=$(python3 -c "import numpy as np; print(np.load('pred.npz',allow_pickle=True)['run'])")
+python3 build_grid_data.py "$RUNDATE" grid_new.json && mv grid_new.json grid.json
+python3 build_grid_html.py template_grid.html grid.json "Severe Weather Outlook Map.html"
+python3 -c "
+import json,numpy as np
+p=np.load('pred.npz',allow_pickle=True); h=json.load(open('hourly.json'))['run'] if __import__('os').path.exists('hourly.json') else ''
+hs=h[:10]+' '+h[11:13] if h else ''
+hr=str(p['hrrr']).replace('Z','')
+json.dump({'gefs':str(p['run']),'hrrr':hr,'hourly':hs},open('state.json','w'))"
+mkdir -p /mnt/user-data/outputs/daily
+cp "Severe Weather Outlook Map.html" grid.json score_log.json pred_gefs.npz state.json /mnt/user-data/outputs/daily/
+[ -f hourly.json ] && cp hourly.json /mnt/user-data/outputs/daily/ || true
+[ -f hrrr_hist.pkl ] && cp hrrr_hist.pkl /mnt/user-data/outputs/daily/ || true
+[ -f score_log_summary.json ] && cp score_log_summary.json /mnt/user-data/outputs/daily/ || true
+echo "BUILT gefs=$RUNDATE hrrr=$HRRR_D $HRRR_C"

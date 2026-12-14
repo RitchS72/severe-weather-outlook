@@ -1,0 +1,12 @@
+Hourly refresh package for the Severe Weather Outlook map (run_hourly.sh).
+Every hour it checks for a new GEFS run (once a day) and a new 2-day HRRR run (00/06/12/18 UTC). If nothing is new it
+stops ("NO_UPDATE"). Otherwise it rebuilds: GEFS (11 members, days 1-15, calibrated), HRRR+GEFS for days 1-2
+(calibrated), blended with SPC's current Day 1 outlook for tornado and hail, then scores yesterday's map against
+SPC storm reports once a day. Outputs: /mnt/user-data/outputs/daily/ -> save the HTML to New Weather Data and
+grid.json, score_log.json, score_log_summary.json, pred_gefs.npz, state.json back into this folder's grid\.
+Models: grid/final_models.pkl (GEFS 2000-2019), grid/hrrr_models.pkl (HRRR+GEFS, every day Dec 2020-2025),
+grid/calib.pkl, grid/hurr_grid_model.pkl.
+Update 2026-12-14: days 1-2 add HRRR timing/placement slack (tornado, wind, 75+ mph wind, 2" hail); days 4-8 use a
+5-member GEFS ensemble model (wind, hail, tornado, heavy snow: grid/ens_models.pkl); days 3-8 average with an ECMWF
+model where it tested better (grid/ec_models.pkl, ecmwf/ecfeat.py, Google mirror or data.ecmwf.int). After 30+
+scored days, today's/tomorrow's tornado/hail/wind odds are nudged toward the observed track record (bounded 0.8-1.25).

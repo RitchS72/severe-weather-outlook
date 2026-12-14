@@ -1,0 +1,153 @@
+# Packs everything the map needs into grid.json (all grids are 0.5-degree cells over the lower 48).
+import sys, os, json, base64, glob, numpy as np, datetime as dt, calendar
+sys.path.insert(0,'/home/claude/grid'); import gridfeat as G
+HZ=['torn','torn_ef2plus','hail','hail_2in','wind','wind_65kt','snow_days','ice_days','blizzard_days','hurricane']
+C=(np.load('/home/claude/grid/clim.npy') if os.path.exists('/home/claude/grid/clim.npy') else np.load('/home/claude/grid/clim_f16.npz')['clim'].astype(np.float32)); TN=np.load('/home/claude/grid/tnormals.npz')
+run=dt.date.fromisoformat(sys.argv[1]); out_path=sys.argv[2]
+pred=np.load('/home/claude/grid/pred.npz',allow_pickle=True) if os.path.exists('/home/claude/grid/pred.npz') else None
+def b64(a): return base64.b64encode(np.asarray(a,np.uint8).tobytes()).decode()
+def encp(p): return b64(np.clip(np.round(np.asarray(p)*200),0,255))       # percent*2
+def enct(f): return b64(np.clip(np.round(np.asarray(f))+60,0,255))         # degF+60
+def encn(d): return b64(np.clip(np.round(np.asarray(d)*20),0,255))         # days*20
+c2f=lambda c: np.asarray(c)*9/5+32
+def doy(d): return d.timetuple().tm_yday
+def rng(a,b): return [a+dt.timedelta(i) for i in range((b-a).days+1)]
+def clim_p1(h,days): return 1-np.prod(1-C[h,[doy(d) for d in days]],0)
+def tnorm(k,days):  # daily normal by month weights
+    return np.mean([TN[k][d.month-1] for d in days],0)
+days=[run+dt.timedelta(i) for i in range(15)]
+win={'wk1':(days[0],days[6]),'wk2':(days[7],days[13]),'wk34':(days[14],days[14]+dt.timedelta(13))}
+y1=run.year+(1 if run.month==12 else 0)
+mons=[]; m=run.month%12+1; y=run.year+(run.month==12)
+for _ in range(4):
+    mons.append((dt.date(y,m,1),dt.date(y,m,calendar.monthrange(y,m)[1]))); m=m%12+1; y+= (m==1)
+def season(y0,ms):
+    a=dt.date(y0 if ms[0]!=12 else y0-1,ms[0],1); e=dt.date(y0,ms[-1],calendar.monthrange(y0,ms[-1])[1]); return a,e
+sy=run.year+1
+seas={'DJF':season(sy,[12,1,2]),'MAM':season(sy,[3,4,5]),'JJA':season(sy,[6,7,8]),'SON':season(sy,[9,10,11])}
+if run.month in (1,2): seas['DJF']=season(run.year,[12,1,2])
+L={};S={}
+gate=pred['gate'].item() if pred is not None else {}
+for i,d in enumerate(days[:8]):
+    k=f'day{i}'; L[k]={}; S[k]={}
+    for h,n in enumerate(HZ):
+        if pred is not None and (i+1) in gate.get(n,{}).get('spc',[]): L[k][n]=encp(pred['day'][h,i]); S[k][n]='hrrr_spc' if (i+1) in gate.get(n,{}).get('hrrr',[]) else 'gefs_spc'
+        elif pred is not None and (i+1) in gate.get(n,{}).get('hrrr',[]): L[k][n]=encp(pred['day'][h,i]); S[k][n]='hrrr'
+        elif pred is not None and (i+1) in gate.get(n,{}).get('ec',[]): L[k][n]=encp(pred['day'][h,i]); S[k][n]='gefs_ec'
+        elif pred is not None and gate.get(n,{}).get('day',0)>=i+1: L[k][n]=encp(pred['day'][h,i]); S[k][n]='gefs'
+        else: L[k][n]=encp(C[h,doy(d)]); S[k][n]='normal_fc'
+    if pred is not None:
+        L[k]['tmax']=enct(c2f(pred['tmax'][i])); L[k]['tmin']=enct(c2f(pred['tmin'][i])); S[k]['tmax']=S[k]['tmin']='gefs_t'
+    else:
+        L[k]['tmax']=enct(c2f(tnorm('tmax',[d]))); L[k]['tmin']=enct(c2f(tnorm('tmin',[d]))); S[k]['tmax']=S[k]['tmin']='nclim'
+for w,(a,b) in win.items():
+    L[w]={}; S[w]={}
+    for h,n in enumerate(HZ):
+        if pred is not None and w in ('wk1','wk2') and gate.get(n,{}).get(w,False): L[w][n]=encp(pred[w][h]); S[w][n]='gefs'
+        else: L[w][n]=encp(clim_p1(h,rng(a,b))); S[w][n]='normal_fc' if w!='wk34' else 'normal'
+    if pred is not None and w in ('wk1','wk2'):
+        j=0 if w=='wk1' else 7
+        L[w]['tmax']=enct(c2f(pred['tmax'][j:j+7].mean(0))); L[w]['tmin']=enct(c2f(pred['tmin'][j:j+7].mean(0))); S[w]['tmax']=S[w]['tmin']='gefs_t'
+    else:
+        L[w]['tmax']=enct(c2f(tnorm('tmax',rng(a,b)))); L[w]['tmin']=enct(c2f(tnorm('tmin',rng(a,b)))); S[w]['tmax']=S[w]['tmin']='nclim'
+months=[]
+for a,b in mons:
+    k=a.strftime('%b%Y'); months.append([k,a.strftime('%B %Y')]); L[k]={}; S[k]={}
+    for h,n in enumerate(HZ): L[k][n]=encp(clim_p1(h,rng(a,b))); S[k][n]='normal'
+    L[k]['tmax']=enct(c2f(TN['tmax'][a.month-1])); L[k]['tmin']=enct(c2f(TN['tmin'][a.month-1])); S[k]['tmax']=S[k]['tmin']='nclim'
+SL={'DJF':'Winter','MAM':'Spring','JJA':'Summer','SON':'Fall'}; seasons=[]
+for k,(a,b) in seas.items():
+    seasons.append([k,f"{SL[k]} {a.strftime('%b %Y')} – {b.strftime('%b %Y')}"]); L[k]={}; S[k]={}
+    for h,n in enumerate(HZ): L[k][n]=encp(clim_p1(h,rng(a,b))); S[k][n]='normal'
+    ms=sorted({d.month for d in rng(a,b)})
+    L[k]['tmax']=enct(c2f(np.mean([TN['tmax'][m-1] for m in ms],0))); L[k]['tmin']=enct(c2f(np.mean([TN['tmin'][m-1] for m in ms],0))); S[k]['tmax']=S[k]['tmin']='nclim'
+for mi in range(12):
+    k=f'n{mi}'; L[k]={}; S[k]={}; md=rng(dt.date(2023,mi+1,1),dt.date(2023,mi+1,calendar.monthrange(2023,mi+1)[1]))
+    for h,n in enumerate(HZ): L[k][n]=encn(C[h,[doy(d) for d in md]].sum(0)); S[k][n]='normal'
+    L[k]['tmax']=enct(c2f(TN['tmax'][mi])); L[k]['tmin']=enct(c2f(TN['tmin'][mi])); S[k]['tmax']=S[k]['tmin']='nclim'
+
+# ---------- Snow, freezing rain, EF3+ tornadoes (tested GEFS models where they beat the normal, normals elsewhere) ----------
+CXE=np.load('/home/claude/grid/clim_extra_f16.npz')['clim'].astype(np.float32); XN=['ef3plus','snow_any','frzr']
+PX=np.load('/home/claude/grid/pred_extra.npz') if os.path.exists('/home/claude/grid/pred_extra.npz') else None
+def climx1(h,dd): return 1-np.prod(1-CXE[h,[doy(d) for d in dd]],0)
+for h,n in enumerate(XN):
+    nd=int(PX['days'][h]) if PX is not None else 0
+    for i,d in enumerate(days[:8]):
+        k=f'day{i}'
+        if PX is not None and i<nd: L[k][n]=encp(PX['day'][h,i]); S[k][n]='gefs'
+        else: L[k][n]=encp(CXE[h,doy(d)]); S[k][n]='normal_fc'
+    for w,(a_,b_) in win.items():
+        if PX is not None and w=='wk1' and n!='ef3plus': L[w][n]=encp(PX['wk1'][h]); S[w][n]='gefs'
+        else: L[w][n]=encp(climx1(h,rng(a_,b_))); S[w][n]='normal_fc' if w!='wk34' else 'normal'
+    for a_,b_ in mons: k=a_.strftime('%b%Y'); L[k][n]=encp(climx1(h,rng(a_,b_))); S[k][n]='normal'
+    for k,(a_,b_) in seas.items(): L[k][n]=encp(climx1(h,rng(a_,b_))); S[k][n]='normal'
+    for mi in range(12):
+        md=rng(dt.date(2023,mi+1,1),dt.date(2023,mi+1,calendar.monthrange(2023,mi+1)[1])); L[f'n{mi}'][n]=encn(CXE[h,[doy(d) for d in md]].sum(0)); S[f'n{mi}'][n]='normal'
+# ---------- Tropical storms, NHC live wind chances, El Nino / La Nina ----------
+GD='/home/claude/grid/'
+CTS=np.load(GD+'clim_ts_f16.npz')['clim'].astype(np.float32)
+def clim_ts1(dd): return 1-np.prod(1-CTS[[doy(d) for d in dd]],0)
+PT=np.load(GD+'pred_trop.npz',allow_pickle=True) if os.path.exists(GD+'pred_trop.npz') else None
+for i,d in enumerate(days[:8]): L[f'day{i}']['named_storm']=encp(CTS[doy(d)]); S[f'day{i}']['named_storm']='normal_fc'
+for w,(a,b) in win.items():
+    L[w]['named_storm']=encp(clim_ts1(rng(a,b))); S[w]['named_storm']='normal_fc' if w!='wk34' else 'normal'
+    if PT is not None:
+        for hz,key in (('named_storm','ts'),('hurricane','hu')):
+            k=f'{key}_{w}'
+            if k in PT.files: L[w][hz]=encp(PT[k]); S[w][hz]='gefs'
+for a,b in mons: k=a.strftime('%b%Y'); L[k]['named_storm']=encp(clim_ts1(rng(a,b))); S[k]['named_storm']='normal'
+for k,(a,b) in seas.items(): L[k]['named_storm']=encp(clim_ts1(rng(a,b))); S[k]['named_storm']='normal'
+for mi in range(12):
+    md=rng(dt.date(2023,mi+1,1),dt.date(2023,mi+1,calendar.monthrange(2023,mi+1)[1])); L[f'n{mi}']['named_storm']=encn(CTS[[doy(d) for d in md]].sum(0)); S[f'n{mi}']['named_storm']='normal'
+def dec(x): return np.frombuffer(base64.b64decode(x),np.uint8).astype(np.float32)/200
+# NHC: chance of tropical-storm-force (34 kt) / hurricane-force (64 kt) winds, used while a storm is active
+NH=np.load(GD+'nhc.npz') if os.path.exists(GD+'nhc.npz') else None
+nhc_active=False
+if NH is not None and bool(NH['active']):
+    ref=dt.datetime.fromisoformat(str(NH['ref']))
+    if (dt.datetime.utcnow()-ref).total_seconds()<18*3600:
+        nhc_active=True; T=[dt.datetime.fromisoformat(t) for t in NH['times']]
+        for i,d in enumerate(days[:8]):
+            sel=[j for j,t in enumerate(T) if (t-dt.timedelta(hours=12)).date()==d]
+            if not sel: continue
+            for hz,arr in (('hurricane','i64'),('named_storm','i34')):
+                p=NH[arr][sel].max(0); k=f'day{i}'; L[k][hz]=encp(np.maximum(p,dec(L[k][hz]))); S[k][hz]='nhc'
+        for hz,arr in (('hurricane','c64'),('named_storm','c34')):
+            L['wk1'][hz]=encp(np.maximum(NH[arr],dec(L['wk1'][hz]))); S['wk1'][hz]='nhc'
+# El Nino / La Nina
+EH=json.load(open(GD+'enso_hu.json')); REGC=np.load(GD+'cell_region.npy')
+EN=json.load(open(GD+'enso_now.json')) if os.path.exists(GD+'enso_now.json') else None
+def ratio_cells(ph): return np.array([EH['ratio'][r][ph] for r in REGC],np.float32)
+hs_y=run.year+(1 if run.month>=12 else 0)
+hs=rng(dt.date(hs_y,6,1),dt.date(hs_y,11,30))
+enso_seasons=[]
+FC=(EN or {}).get('forecast')
+if FC and FC.get('use') and FC.get('season'):
+    hs=rng(dt.date(FC['season'],6,1),dt.date(FC['season'],11,30)); k='hs_fc'; L[k]={}; S[k]={}
+    lab=f"Hurricane season Jun–Nov {FC['season']} (La Niña {round(FC['lanina']*100)}% · Neutral {round(FC['neutral']*100)}% · El Niño {round(FC['elnino']*100)}%)"
+    enso_seasons.append([k,lab])
+    for hz,base in (('hurricane',clim_p1(9,hs)),('named_storm',clim_ts1(hs))):
+        L[k][hz]=encp(sum(FC[ph]*(1-(1-base)**ratio_cells(ph)) for ph in ('lanina','neutral','elnino'))); S[k][hz]='enso'
+enso_note=''
+if EN is not None:
+    x=EN['nino34_3mo']; st='El Niño' if x>=0.5 else 'La Niña' if x<=-0.5 else 'neutral'
+    enso_note=f"Niño 3.4 now {x:+.1f}°C ({st}{', strong' if abs(x)>=1.5 else ''})."
+    if x>=1.5: enso_note+=f" After the {len(EH['after_strong']['years'])} past strong El Niño winters, the next hurricane season had La Niña {EH['after_strong']['next'].count('lanina')} times and neutral {EH['after_strong']['next'].count('neutral')} times, never El Niño."
+    if 6<=run.month<=10:   # tested: in-season El Nino reading improves rest-of-season US landfall odds
+        f=float(np.clip(np.exp(EH['b']*x),0.5,1.6))
+        for a,b in mons:
+            if 6<=a.month<=11:
+                k=a.strftime('%b%Y')
+                for hz,base in (('hurricane',clim_p1(9,rng(a,b))),('named_storm',clim_ts1(rng(a,b)))): L[k][hz]=encp(1-(1-base)**f); S[k][hz]='enso'
+        for k,(a,b) in seas.items():
+            if k in ('JJA','SON') and a<=dt.date(run.year,11,30) and b>=run:
+                for hz,base in (('hurricane',clim_p1(9,rng(a,b))),('named_storm',clim_ts1(rng(a,b)))): L[k][hz]=encp(1-(1-base)**f); S[k][hz]='enso'
+normal_day0={n:encp(C[h,doy(days[0])]) for h,n in enumerate(HZ)}
+normal_day0['named_storm']=encp(CTS[doy(days[0])])
+for h,n in enumerate(XN): normal_day0[n]=encp(CXE[h,doy(days[0])])
+import os as _os
+score=json.load(open('/home/claude/grid/score_log_summary.json')) if _os.path.exists('/home/claude/grid/score_log_summary.json') else {}
+out={'normal_day0':normal_day0,'score':score,'cells':base64.b64encode(G.CELLS.astype(np.uint16).tobytes()).decode(),'ncol':int(G.M5.shape[1]),'lat0':50.0,'lon0':-125.0,'step':0.5,
+     'days':[str(d) for d in days],'win':{k:[str(a),str(b)] for k,(a,b) in win.items()},'months':months,'seasons':seasons,'enso_seasons':enso_seasons,'enso_note':enso_note,'nhc_active':nhc_active,'layers':L,'src':S,'run':str(run),'hrrr':(str(pred['hrrr']) if pred is not None and 'hrrr' in pred.files else ''),'built':dt.datetime.utcnow().strftime('%Y-%m-%dT%H:%MZ'),'names':[n.replace(' County, LA',' Parish, LA') for n in json.load(open('/home/claude/grid/cell_names.json'))]}
+json.dump(out,open(out_path,'w'),separators=(',',':'))
+print('layers',len(L),'bytes',os.path.getsize(out_path))

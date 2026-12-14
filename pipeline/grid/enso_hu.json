@@ -1,0 +1,60 @@
+{
+ "ratio": {
+  "WG": {
+   "lanina": 1.323,
+   "neutral": 1.012,
+   "elnino": 0.584
+  },
+  "CG": {
+   "lanina": 1.371,
+   "neutral": 0.968,
+   "elnino": 0.615
+  },
+  "FL": {
+   "lanina": 1.401,
+   "neutral": 0.975,
+   "elnino": 0.566
+  },
+  "SE": {
+   "lanina": 1.314,
+   "neutral": 1.08,
+   "elnino": 0.47
+  },
+  "NE": {
+   "lanina": 1.156,
+   "neutral": 0.824,
+   "elnino": 1.102
+  },
+  "US": {
+   "lanina": 1.385,
+   "neutral": 0.995,
+   "elnino": 0.535
+  }
+ },
+ "years": {
+  "lanina": 35,
+  "neutral": 63,
+  "elnino": 28
+ },
+ "b": -0.345,
+ "after_strong": {
+  "years": [
+   1931,
+   1973,
+   1983,
+   1998,
+   2010,
+   2016,
+   2024
+  ],
+  "next": [
+   "neutral",
+   "lanina",
+   "lanina",
+   "lanina",
+   "lanina",
+   "lanina",
+   "neutral"
+  ]
+ }
+}

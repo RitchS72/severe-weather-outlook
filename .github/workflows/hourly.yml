@@ -1,0 +1,87 @@
+name: Hourly map update
+
+on:
+  schedule:
+    - cron: '22 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: hourly-map
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment:
+      name: github-pages
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Restore saved forecast state
+        uses: actions/cache/restore@v4
+        with:
+          path: cachestate
+          key: state-${{ github.run_id }}
+          restore-keys: state-
+
+      - name: Prepare folders and libraries
+        run: |
+          sudo mkdir -p /home/claude /mnt/user-data/outputs
+          sudo chown -R "$USER" /home/claude /mnt/user-data
+          mkdir -p /home/claude/grid cachestate
+          cp state/seed/* /home/claude/grid/
+          cp cachestate/* /home/claude/grid/ 2>/dev/null || true
+          cp state/*.json /home/claude/grid/
+          python -m pip install -q "scikit-learn==1.9.1" "numpy==2.5.3" scipy eccodes requests pyshp matplotlib
+          sudo ln -sf "$(which python)" /usr/local/bin/python3
+
+      - name: Build the map
+        id: build
+        run: |
+          bash pipeline/run_hourly.sh 2>&1 | tee build.log
+          if grep -q '^BUILT' build.log; then echo "built=yes" >> "$GITHUB_OUTPUT"; else echo "built=no" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Save forecast state
+        if: always()
+        run: |
+          for f in pred_gefs.npz hrrr_hist.pkl grid.json hourly.json; do [ -f /home/claude/grid/$f ] && cp /home/claude/grid/$f cachestate/ || true; done
+          for f in state.json score_log.json score_log_summary.json; do [ -f /home/claude/grid/$f ] && cp /home/claude/grid/$f state/ || true; done
+
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: cachestate
+          key: state-${{ github.run_id }}
+
+      - name: Record run state
+        if: steps.build.outputs.built == 'yes'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898+github-actions[bot]@users.noreply.github.com"
+          git add state/*.json
+          git diff --cached --quiet || (git commit -m "Map state $(date -u +%Y-%m-%dT%H:%MZ)" && git push)
+
+      - name: Assemble site
+        if: steps.build.outputs.built == 'yes'
+        run: |
+          mkdir -p _site
+          cp "/home/claude/grid/Severe Weather Outlook Map.html" _site/index.html
+          cp apple-touch-icon.png icon-192.png icon-512.png .nojekyll _site/ 2>/dev/null || true
+
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.build.outputs.built == 'yes'
+        with:
+          path: _site
+
+      - uses: actions/deploy-pages@v4
+        if: steps.build.outputs.built == 'yes'
