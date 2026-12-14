@@ -54,7 +54,7 @@ jobs:
       - name: Save forecast state
         if: always()
         run: |
-          for f in pred_gefs.npz hrrr_hist.pkl grid.json hourly.json; do [ -f /home/claude/grid/$f ] && cp /home/claude/grid/$f cachestate/ || true; done
+          for f in pred_gefs.npz hrrr_hist.pkl grid.json hourly.json "Severe Weather Outlook Map.html"; do [ -f "/home/claude/grid/$f" ] && cp "/home/claude/grid/$f" cachestate/ || true; done
           for f in state.json score_log.json score_log_summary.json; do [ -f /home/claude/grid/$f ] && cp /home/claude/grid/$f state/ || true; done
 
       - uses: actions/cache/save@v4
@@ -63,6 +63,23 @@ jobs:
           path: cachestate
           key: state-${{ github.run_id }}
 
+      - name: Assemble site
+        id: site
+        run: |
+          mkdir -p _site
+          M="/home/claude/grid/Severe Weather Outlook Map.html"
+          [ -f "$M" ] || M="cachestate/Severe Weather Outlook Map.html"
+          if [ -f "$M" ]; then cp "$M" _site/index.html; echo "ok=yes" >> "$GITHUB_OUTPUT"; else echo "ok=no" >> "$GITHUB_OUTPUT"; fi
+          cp apple-touch-icon.png icon-192.png icon-512.png .nojekyll _site/ 2>/dev/null || true
+
+      - uses: actions/upload-pages-artifact@v5
+        if: steps.site.outputs.ok == 'yes'
+        with:
+          path: _site
+
+      - uses: actions/deploy-pages@v5
+        if: steps.site.outputs.ok == 'yes'
+
       - name: Record run state
         if: steps.build.outputs.built == 'yes'
         run: |
@@ -70,18 +87,3 @@ jobs:
           git config user.email "41898+github-actions[bot]@users.noreply.github.com"
           git add state/*.json
           git diff --cached --quiet || (git commit -m "Map state $(date -u +%Y-%m-%dT%H:%MZ)" && git push)
-
-      - name: Assemble site
-        if: steps.build.outputs.built == 'yes'
-        run: |
-          mkdir -p _site
-          cp "/home/claude/grid/Severe Weather Outlook Map.html" _site/index.html
-          cp apple-touch-icon.png icon-192.png icon-512.png .nojekyll _site/ 2>/dev/null || true
-
-      - uses: actions/upload-pages-artifact@v5
-        if: steps.build.outputs.built == 'yes'
-        with:
-          path: _site
-
-      - uses: actions/deploy-pages@v5
-        if: steps.build.outputs.built == 'yes'
