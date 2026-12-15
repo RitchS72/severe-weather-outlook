@@ -79,13 +79,23 @@ jobs:
           if [ -f "$M" ]; then cp "$M" _site/index.html; echo "ok=yes" >> "$GITHUB_OUTPUT"; else echo "ok=no" >> "$GITHUB_OUTPUT"; fi
           cp apple-touch-icon.png icon-192.png icon-512.png .nojekyll _site/ 2>/dev/null || true
 
+      # publish only when the map was rebuilt. If publishing fails, the run state below is not recorded, so the next run rebuilds and tries again
       - uses: actions/upload-pages-artifact@v5
-        if: steps.site.outputs.ok == 'yes'
+        if: steps.site.outputs.ok == 'yes' && steps.build.outputs.built == 'yes'
         with:
           path: _site
 
       - uses: actions/deploy-pages@v5
-        if: steps.site.outputs.ok == 'yes'
+        id: deploy
+        continue-on-error: true
+        if: steps.site.outputs.ok == 'yes' && steps.build.outputs.built == 'yes'
+
+      - name: Wait before trying again
+        if: steps.deploy.outcome == 'failure'
+        run: sleep 30
+
+      - uses: actions/deploy-pages@v5
+        if: steps.deploy.outcome == 'failure'
 
       - name: Record run state
         if: steps.build.outputs.built == 'yes'
