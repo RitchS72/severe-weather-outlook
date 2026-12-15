@@ -10,7 +10,8 @@ export STATE_DIR="$SRC/../state"; [ -d "$STATE_DIR" ] || export STATE_DIR=/home/
 cd /home/claude/grid
 NEW=$(python3 check_new.py)
 echo "$NEW"
-if [ -z "$NEW" ]; then echo "NO_UPDATE"; exit 0; fi
+# a run started by hand always rebuilds, so page or settings changes go live without waiting for new NOAA data
+if [ -z "$NEW" ] && [ "$FORCE" != "yes" ]; then echo "NO_UPDATE"; exit 0; fi
 GEFS=$(echo "$NEW" | awk '/^GEFS/{print $2}')
 # if the saved GEFS forecast is missing or older than the last one used (GitHub can clear its cache), make it again
 if [ -z "$GEFS" ]; then GEFS=$(python3 -c "

@@ -48,6 +48,8 @@ jobs:
 
       - name: Build the map
         id: build
+        env:
+          FORCE: ${{ github.event_name == 'workflow_dispatch' && 'yes' || 'no' }}
         run: |
           bash pipeline/run_hourly.sh 2>&1 | tee build.log
           if grep -q '^BUILT' build.log; then echo "built=yes" >> "$GITHUB_OUTPUT"; else echo "built=no" >> "$GITHUB_OUTPUT"; fi
