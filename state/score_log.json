@@ -290,12 +290,12 @@
 "src": "morning"
 },
 "wind": {
-"reports": 17,
-"cells_hit": 12,
+"reports": 18,
+"cells_hit": 13,
 "fc_sum": 13.244632568489097,
 "fc_sum_raw": 13.244632568489097,
-"brier": 0.0032860742998504673,
-"brier_normal": 0.0036287723442869685,
+"brier": 0.0035502444897073976,
+"brier_normal": 0.003926940870473932,
 "src": "morning"
 }
 }
