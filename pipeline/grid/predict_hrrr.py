@@ -8,9 +8,13 @@ C=np.load('/home/claude/grid/clim_f16.npz')['clim'].astype(np.float32)
 PG=np.load('/home/claude/grid/pred_gefs.npz',allow_pickle=True); gate=PG['gate'].item(); run=dt.date.fromisoformat(str(PG['run']))
 DAY=PG['day'].copy(); hrrr_info=''
 r,c=np.divmod(G.CELLS,G.M5.shape[1]); CLAT=G.LAT[r].astype(np.float32); CLON=G.LON[c].astype(np.float32)
+def finish(HM,n,lead,p,old):   # calibrated odds; averaged with the run from ~24 h earlier when there is one (tested: better)
+    CALH=HM.get('calib',{}); CALL=HM.get('calib_lag',{})
+    if lead==1 and old is not None and (n,1) in CALL: return CALL[(n,1)].predict(0.65*p+0.35*old)
+    return CALH[(n,lead)].predict(p) if (n,lead) in CALH else p
 def apply_run(hdate,cyc):
     global hrrr_info
-    HM=pickle.load(open('/home/claude/grid/hrrr_models.pkl','rb')); CALH=HM.get('calib',{}); CALL=HM.get('calib_lag',{})
+    HM=pickle.load(open('/home/claude/grid/hrrr_models.pkl','rb'))
     # raw HRRR-model odds from earlier runs, kept so today's map can average with the run from ~24 h before
     HIST=pickle.load(open('/home/claude/grid/hrrr_hist.pkl','rb')) if os.path.exists('/home/claude/grid/hrrr_hist.pkl') else {}
     RAW={}
@@ -53,10 +57,7 @@ def apply_run(hdate,cyc):
             if (n,lead) in HM.get('slack',set()): base=base+[slack(doff,vday,mlead)]
             f=np.column_stack(base+[np.full(G.NC,np.sin(a)),np.full(G.NC,np.cos(a)),CLAT,CLON,logit(C[hh,doy])]).astype(np.float32)
             p=m.predict_proba(f)[:,1]; RAW[(n,str(vday))]=p
-            if lead==1 and (n,str(vday)) in OLD and (n,1) in CALL:     # average with the run from ~24 h earlier (tested: better)
-                DAY[hh,i]=CALL[(n,1)].predict(0.65*p+0.35*OLD[(n,str(vday))])
-            else:
-                DAY[hh,i]=CALH[(n,lead)].predict(p) if (n,lead) in CALH else p
+            DAY[hh,i]=finish(HM,n,lead,p,OLD.get((n,str(vday))))
             gate[n].setdefault('hrrr',[]); 
             if i+1 not in gate[n]['hrrr']: gate[n]['hrrr'].append(i+1)
     hrrr_info=f'{hdate} {cyc}Z'
@@ -70,24 +71,57 @@ if pairs and os.path.exists('/home/claude/grid/hrrr_models.pkl'):
     for hd,cy in sorted(pairs,key=lambda x:(x[0],x[1])):
         try: apply_run(hd,cy)
         except Exception as e: print('hrrr run skipped',hd,cy,e)
-# blend with SPC's current Day 1 outlook (tornado, hail): tested 2020-2025, the average beat either alone
-spc_info=''
+HISTF='/home/claude/grid/hrrr_hist.pkl'
+# Newer HRRR runs stop covering "today" in the evening. Keep today's last HRRR-based odds instead of dropping back to GEFS.
+held=[]
+try:
+    HM=pickle.load(open('/home/claude/grid/hrrr_models.pkl','rb')); HIST=pickle.load(open(HISTF,'rb')) if os.path.exists(HISTF) else {}
+    RUNS=sorted([(tr,raw) for k,(tr,raw) in HIST.items() if not k.startswith('SPC')],key=lambda x:x[0],reverse=True)
+    for i in (0,1):
+        vday=str(run+dt.timedelta(i))
+        for n in HZ:
+            if i+1 in gate.get(n,{}).get('hrrr',[]): continue
+            src=next(((tr,raw) for tr,raw in RUNS if (n,vday) in raw),None)
+            if src is None: continue
+            tr,raw=src; hours=(dt.datetime.combine(run+dt.timedelta(i),dt.time(12))-tr).total_seconds()/3600
+            lead=1 if hours<=18 else 2          # 12Z/06Z/00Z same day and 18Z the day before are the short lead
+            old=next((r2[(n,vday)] for t2,r2 in RUNS if 18<=(tr-t2).total_seconds()/3600<=30 and (n,vday) in r2),None)
+            DAY[HZ.index(n),i]=finish(HM,n,lead,raw[(n,vday)],old); gate[n].setdefault('hrrr',[]).append(i+1); held.append((n,i+1))
+    if held: print('kept earlier HRRR odds for',sorted({d for _,d in held}))
+except Exception as e: print('hold skipped',e)
+# blend with SPC's current outlook (tornado, hail): tested 2020-2025, the average beat either alone
+spc_info=''; SPCRAW={}
 try:
     import spc_live
+    HIST=pickle.load(open(HISTF,'rb')) if os.path.exists(HISTF) else {}
     SP=spc_live.day1()
     if SP and SP.get('valid'):
-        i=(SP['valid']-run).days
+        key=f"SPC {SP['valid']}"
+        if SP.get('issued')!='0100' or key not in HIST:      # the late-evening update covers only the rest of the night
+            HIST[key]=(dt.datetime.combine(SP['valid'],dt.time(12)),{('S',n):SP[n] for n in ('torn','hail','wind') if n in SP})
+        spc_info=f"{SP['valid']} {SP['issued']}"
+    HIST={k:v for k,v in HIST.items() if not k.startswith('SPC') or k>=f'SPC {run-dt.timedelta(1)}'}
+    pickle.dump(HIST,open(HISTF,'wb'))
+    done=set()
+    for k,(tr,raw) in HIST.items():
+        if not k.startswith('SPC'): continue
+        i=(dt.date.fromisoformat(k[4:])-run).days
         if 0<=i<DAY.shape[1]:
-            for n in ('torn','hail'):
-                if n in SP: DAY[HZ.index(n),i]=(DAY[HZ.index(n),i]+SP[n])/2; gate[n].setdefault('spc',[]).append(i+1)
+            done.add(i)
+            for n in ('torn','hail','wind'):
+                if ('S',n) not in raw: continue
+                SPCRAW[(n,i)]=raw[('S',n)]
+                if n!='wind': DAY[HZ.index(n),i]=(DAY[HZ.index(n),i]+raw[('S',n)])/2; gate[n].setdefault('spc',[]).append(i+1)
     SP2=spc_live.day1(day=2)
     if SP2 and SP2.get('valid'):
         i=(SP2['valid']-run).days
-        if 0<=i<DAY.shape[1]:
-            for n in ('torn','hail'):
-                if n in SP2: DAY[HZ.index(n),i]=2*DAY[HZ.index(n),i]/3+SP2[n]/3; gate[n].setdefault('spc',[]).append(i+1)
-            spc_info=f"{SP['valid']} {SP['issued']}"
+        if 0<=i<DAY.shape[1] and i not in done:             # never blend two outlooks into the same day
+            for n in ('torn','hail','wind'):
+                if n not in SP2: continue
+                SPCRAW[(n,i)]=SP2[n]
+                if n!='wind': DAY[HZ.index(n),i]=2*DAY[HZ.index(n),i]/3+SP2[n]/3; gate[n].setdefault('spc',[]).append(i+1)
 except Exception as e: print('spc skipped',e)
+RAWDAY=DAY.copy()          # odds before any track-record correction; this is what the learning step studies
 # learn from the track record: after 30+ scored days, nudge today's/tomorrow's odds toward what really happened
 adj={}
 try:
@@ -95,10 +129,14 @@ try:
     for n in ('torn','hail','wind'):
         E=[e[n] for e in LOG if n in e and 'fc_sum' in e[n]]
         if len(E)>=30:
-            fc=sum(x['fc_sum'] for x in E); ob=sum(x['cells_hit'] for x in E)
+            fc=sum(x.get('fc_sum_raw',x['fc_sum']) for x in E); ob=sum(x['cells_hit'] for x in E)
             if fc>5: adj[n]=float(np.clip(np.sqrt((ob+5)/(fc+5)),0.8,1.25))
+    import track
+    learned=track.apply(DAY,RAWDAY,HZ,run,SPCRAW)      # tested model blend; takes the place of the simple nudge for that storm type
+    adj={n:f for n,f in adj.items() if n not in learned}
+    if learned: print('learned blend used for',sorted(learned))
     for n,f in adj.items(): DAY[HZ.index(n),:2]=np.clip(DAY[HZ.index(n),:2]*f,0,1)
     if adj: print('track-record adjustment',adj)
 except Exception as e: print('no track-record adjustment',e)
-np.savez('/home/claude/grid/pred.npz',day=DAY,wk1=PG['wk1'],wk2=np.zeros_like(PG['wk1']),tmax=PG['tmax'],tmin=PG['tmin'],gate=np.array(gate,dtype=object),run=str(run),hrrr=hrrr_info,spc=spc_info)
+np.savez('/home/claude/grid/pred.npz',day=DAY,wk1=PG['wk1'],wk2=np.zeros_like(PG['wk1']),tmax=PG['tmax'],tmin=PG['tmin'],gate=np.array(gate,dtype=object),run=str(run),hrrr=hrrr_info,spc=spc_info,raw=RAWDAY[:,:8],spcraw=np.array(SPCRAW,dtype=object))
 print('pred ready; hrrr',hrrr_info or 'none')

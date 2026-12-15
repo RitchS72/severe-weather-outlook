@@ -5,23 +5,33 @@ SRC="$(cd "$(dirname "$0")" && pwd)"
 mkdir -p /home/claude/gefs /home/claude/grid /home/claude/hurr /home/claude/hrrr /home/claude/ecmwf
 cp "$SRC"/gefs/* /home/claude/gefs/; cp "$SRC"/grid/* /home/claude/grid/; cp "$SRC"/hurr/* /home/claude/hurr/; cp "$SRC"/hrrr/* /home/claude/hrrr/; cp "$SRC"/ecmwf/* /home/claude/ecmwf/ 2>/dev/null || true
 pip install --break-system-packages -q "scikit-learn==1.9.1" "numpy==2.5.3" scipy eccodes requests pyshp matplotlib >/dev/null 2>&1 || true
+# long-term learning records live in the repository's state folder
+export STATE_DIR="$SRC/../state"; [ -d "$STATE_DIR" ] || export STATE_DIR=/home/claude/grid
 cd /home/claude/grid
 NEW=$(python3 check_new.py)
 echo "$NEW"
 if [ -z "$NEW" ]; then echo "NO_UPDATE"; exit 0; fi
 GEFS=$(echo "$NEW" | awk '/^GEFS/{print $2}')
+# if the saved GEFS forecast is missing or older than the last one used (GitHub can clear its cache), make it again
+if [ -z "$GEFS" ]; then GEFS=$(python3 -c "
+import json,numpy as np
+g=json.load(open('state.json')).get('gefs','')
+try: r=str(np.load('pred_gefs.npz',allow_pickle=True)['run'])
+except Exception: r=''
+print(g if g!=r else '')" 2>/dev/null || true); fi
 HRRR_D=$(python3 -c "import json,os; print(json.load(open('state.json')).get('hrrr','').split(' ')[0] if os.path.exists('state.json') else '')")
 HRRR_C=$(python3 -c "import json,os; s=json.load(open('state.json')) if os.path.exists('state.json') else {}; print((s.get('hrrr','')+' ').split(' ')[1])")
 NH=$(echo "$NEW" | awk '/^HRRR/{print $2" "$3}')
 if [ -n "$NH" ]; then HRRR_D=${NH% *}; HRRR_C=${NH#* }; fi
 if [ -n "$GEFS" ] || [ ! -f pred_gefs.npz ]; then
-  if [ -f grid.json ]; then python3 score.py grid.json score_log.json || true; fi
   OMP_NUM_THREADS=2 python3 predict_gefs.py $GEFS
 fi
+timeout 600 python3 track.py before || true      # score finished days, relearn weekly, fetch the trial models when needed
 if [ -n "$HRRR_D" ]; then
   PREV=$(python3 -c "import datetime as dt; t=dt.datetime.strptime('$HRRR_D $HRRR_C','%Y-%m-%d %H')-dt.timedelta(hours=6); print(t.strftime('%Y-%m-%d %H'))")
   OMP_NUM_THREADS=2 python3 predict_hrrr.py $PREV "$HRRR_D" "$HRRR_C" || python3 predict_hrrr.py
 else python3 predict_hrrr.py; fi
+python3 track.py after || true                   # save this morning's forecasts once a day
 python3 nhc_live.py || true
 python3 enso_live.py || true
 python3 hourly.py || true

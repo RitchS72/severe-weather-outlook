@@ -10,3 +10,9 @@ Update 2026-12-14: days 1-2 add HRRR timing/placement slack (tornado, wind, 75+ 
 5-member GEFS ensemble model (wind, hail, tornado, heavy snow: grid/ens_models.pkl); days 3-8 average with an ECMWF
 model where it tested better (grid/ec_models.pkl, ecmwf/ecfeat.py, Google mirror or data.ecmwf.int). After 30+
 scored days, today's/tomorrow's tornado/hail/wind odds are nudged toward the observed track record (bounded 0.8-1.25).
+Update 2026-12-15: runs entirely on GitHub. Today's map keeps its last HRRR and SPC blend until the day ends, and SPC
+outlooks are dated from inside the file. grid/track.py is the long-term memory: once a day (12:30-21 UTC) it saves the
+morning forecasts plus two trial models (REFS ensemble, GEFS machine-learning severe guidance) to state/trk_DATE.json,
+scores finished days against SPC reports (re-read for 5 days) into state/obs_YEAR.json, and once a week relearns the
+blend into state/learned.json. A blend is used only after 75+ scored days, 10+ test days with reports, and a 1%+ gain on
+later days it was not trained on at 99% confidence. grid/score.py is no longer used.

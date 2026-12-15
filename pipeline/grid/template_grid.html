@@ -25,7 +25,7 @@ aside{background:var(--panel);border-right:1px solid var(--line);padding:14px 16
 #grab{display:none}
 @media(max-width:820px){
  body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
- header{padding:calc(6px + env(safe-area-inset-top)) 10px 0}h1{font-size:19px}header p{display:none}
+ header{padding:calc(6px + env(safe-area-inset-top)) 10px 0}h1{font-size:19px}header p{margin:1px 0 4px;font-size:12px}header .lead{display:none}
  nav{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}nav button{flex:none;padding:8px 12px;font-size:14px}
  main{display:block;flex:1;position:relative;min-height:0}
  #map{position:absolute;inset:0;height:auto;min-height:0}
@@ -56,6 +56,11 @@ table{border-collapse:collapse;font-size:13px;width:100%}td,th{padding:3px 4px;b
 .leaflet-tooltip{font:13px Inter,sans-serif}
 .src{display:none}
 #hover{position:absolute;z-index:1000;pointer-events:none;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:4px 8px;font-size:13px;display:none;box-shadow:0 2px 6px rgba(0,0,0,.15)}
+#upd.old{background:#ffd98a;color:#3a2600;padding:1px 6px;border-radius:4px;font-weight:600}
+header p:has(.old){opacity:1}
+.risks{margin:2px 0 12px}.risks h2{font-size:15px;margin:2px 0 4px}.risks h3{margin:6px 0 2px}
+.risks button{display:grid;grid-template-columns:10px 1fr auto;gap:8px;align-items:center;width:100%;min-height:44px;padding:5px 8px;margin:3px 0;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font:14px/1.25 Inter,sans-serif;text-align:left;cursor:pointer}
+.risks i{width:10px;height:26px;border-radius:3px}.risks small{display:block;color:var(--muted);font-size:12px}
 details{margin-top:12px}summary{cursor:pointer;font-weight:600;font-size:14px;padding:6px 0}
 .ctl{display:grid;gap:8px;margin:6px 0 4px}
 label.lbl{font-size:12px;color:var(--muted);font-weight:600;display:block;margin-bottom:2px}
@@ -64,7 +69,7 @@ label.lbl{font-size:12px;color:var(--muted);font-weight:600;display:block;margin
 <body>
 <header>
 <h1>Severe Weather Outlook</h1>
-<p>Where storms are most likely: today through next season. <span id="upd"></span></p>
+<p><span class="lead">Where storms are most likely: today through next season. </span><span id="upd"></span></p>
 <nav role="tablist" id="tabs"></nav>
 </header>
 <main>
@@ -342,7 +347,8 @@ function panel(ctlHtml,items){
 function sel(id,label,opts){return `<div><label class="lbl" for="${id}">${esc(label)}</label><select id="${id}">${opts.map(([v,t])=>`<option value="${esc(v)}">${esc(t)}</option>`).join('')}</select></div>`}
 function wire(ids,fn){fn=surgeOr(fn); if($('sv')) ids=ids.concat('sv'); const run=()=>{document.querySelectorAll('#side input[type=radio]').forEach(r=>r.checked=false); $('tilt').innerHTML=''; fn()}; ids.forEach(id=>$(id).onchange=run); run(); $('refresh')&&($('refresh').onclick=()=>run())}
 const HAZOPT=(()=>{const o=HAZ.map(([k,n])=>[k,n]); o.splice(o.findIndex(x=>x[0]==='named_storm')+1,0,['surge','Storm surge']); return o})();
-(function(){const b=GR.built; if(b){const t=new Date(b.replace('Z',':00Z')); const e=document.getElementById('upd'); if(e) e.textContent='Updated '+t.toLocaleString(undefined,{weekday:'short',hour:'numeric',minute:'2-digit'})+'.'}})();
+(function(){const b=GR.built; if(b){const t=new Date(b.replace('Z',':00Z')); const e=document.getElementById('upd'); const show=()=>{if(!e) return; const h=(Date.now()-t)/36e5, old=h>=6; e.className=old?'old':''; e.textContent=(old?'May be out of date. Last updated ':'Updated ')+t.toLocaleString(undefined,{weekday:'short',hour:'numeric',minute:'2-digit'})+(old?` (${h<48?Math.round(h)+' hours':Math.round(h/24)+' days'} ago)`:'')}; show(); setInterval(show,6e4);
+  const opened=Date.now(); document.addEventListener('visibilitychange',()=>{if(document.hidden) return; show(); if(Date.now()-opened>36e5&&navigator.onLine&&location.protocol!=='file:') location.reload()})}})();
 
 function surgeCtl(live){const o=(live?[['live','Current hurricane center forecast (live)']]:[]).concat([1,2,3,4,5].map(c=>['c'+c,`Risk if a Category ${c} hurricane hits`]));
   return `<div id="svwrap" style="display:none">${sel('sv','Surge map',o).replace(/^<div>|<\/div>$/g,'')}</div>`}
@@ -360,10 +366,26 @@ async function showSurge(v){
   const c=+v.slice(1); exportLayer(TROP+'StormSurgeRisk/MapServer',String(1+4*c),`Storm surge risk, Category ${c} hurricane`,.85);
   $('leg').innerHTML=officialLegend('surge risk'); $('src').textContent='Source: NOAA National Hurricane Center storm surge risk maps (worst case for each hurricane strength, not a forecast).';
 }
+// ---------- biggest risks, today and tomorrow ----------
+const FAM={torn_ef2plus:'torn',ef3plus:'torn',hail_2in:'hail',wind_65kt:'wind',blizzard_days:'snow_days',ice_days:'frzr',hurricane:'named_storm'};
+function topRisks(di,max){
+  const out=[]; for(const [k,name,hex] of HAZ){ if(!hex||k==='snow_any') continue; const src=GR.src?.['day'+di]?.[k]; if(!src||/^normal/.test(src)) continue;
+    const v=decode(GR.layers['day'+di][k],'p'), th=DAILY_T[k]; let m=0; for(const x of v) if(x>m) m=x; if(m<th[0]) continue;
+    let l=0; while(l<th.length-1&&m>=th[l+1]) l++; const s=l+1+(l<th.length-1?(m-th[l])/(th[l+1]-th[l]):0);
+    const st=new Map(); v.forEach((x,i)=>{if(x>=m*.6&&x>=th[0]){const a=(CNAMES[i]||'').slice(-2); if(NAMES[a]) st.set(a,Math.max(st.get(a)||0,x))}});
+    const w=[...st].sort((a,b)=>b[1]-a[1]).map(x=>NAMES[x[0]]);
+    out.push({k,name,hex,m,s,where:w.slice(0,3).join(', ')+(w.length>3?` +${w.length-3} more`:'')}); }
+  out.sort((a,b)=>b.s-a.s); const seen=new Set(); return out.filter(r=>{const f=FAM[r.k]||r.k; if(seen.has(f)) return false; seen.add(f); return true}).slice(0,max);
+}
+function risksHtml(opts){ const n=innerWidth<=820?2:3;
+  return `<section class="risks" aria-label="Top risks"><h2>Top risks</h2>${opts.slice(0,2).map(([di,lab])=>{const r=topRisks(di,n);
+    return `<h3>${esc(lab)}</h3>${r.length?r.map(x=>`<button type="button" data-h="${x.k}" data-d="${di}"><i style="background:${x.hex}"></i><span>${esc(x.name)}<small>${esc(x.where)}</small></span><b>up to ${Math.round(x.m)}%</b></button>`).join(''):'<p class="note">Nothing stands out.</p>'}`}).join('')}</section>`}
 const TABS={
  daily(){ const days=GR.days.slice(0,8); const t=new Date(), today=`${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`;
    const opts=days.map((d,i)=>[i,d]).filter(([i,d])=>d>=today).map(([i,d])=>[i,(d===today?'Today, ':'')+fmtD(d)]);
    panel(sel('h','Storm type',HAZOPT)+sel('d','Day',opts.length?opts:[[7,fmtD(days[7])]]), DAILY_ITEMS);
+   $('side').insertAdjacentHTML('afterbegin',risksHtml(opts));
+   document.querySelectorAll('.risks button').forEach(b=>b.onclick=()=>{$('h').value=b.dataset.h; $('d').value=b.dataset.d; $('h').onchange()});
    wire(['h','d'],()=>{const k=$('h').value,d=+$('d').value; const t=k.startsWith('tm'); showGrid(k,'day'+d,t?'t':'day',(t?(k==='tmax'?'Forecast high':'Forecast low'):'Chance within 25 miles')+', '+fmtD(days[d]))}) },
  weekly(){ const W=[['wk1','Week 1 ('+fmtD(GR.win.wk1[0])+' – '+fmtD(GR.win.wk1[1])+')'],['wk2','Week 2 ('+fmtD(GR.win.wk2[0])+' – '+fmtD(GR.win.wk2[1])+')'],['wk34','Weeks 3–4 ('+fmtD(GR.win.wk34[0])+' – '+fmtD(GR.win.wk34[1])+')']];
    panel(sel('h','Storm type',HAZOPT)+sel('w','Week',W), WEEKLY_ITEMS);

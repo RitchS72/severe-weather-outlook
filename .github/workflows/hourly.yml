@@ -2,7 +2,8 @@ name: Hourly map update
 
 on:
   schedule:
-    - cron: '22 * * * *'
+    # GitHub often skips or delays scheduled runs, so ask three times an hour; a run with nothing new stops early
+    - cron: '7,27,47 * * * *'
   workflow_dispatch:
 
 permissions:

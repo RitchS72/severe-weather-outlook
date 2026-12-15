@@ -13,6 +13,10 @@ def day1(day=1):
         b=nm[0][:-4]; m=re.match(r'day\dotlk_(\d{8})_(\d{4})',b); out['valid']=dt.datetime.strptime(m.group(1),'%Y%m%d').date()+dt.timedelta(day-1); out['issued']=m.group(2)
         rd=shapefile.Reader(shp=io.BytesIO(z.read(b+'.shp')),shx=io.BytesIO(z.read(b+'.shx')),dbf=io.BytesIO(z.read(b+'.dbf')))
         flds=[f[0] for f in rd.fields[1:]]; A=np.zeros(G.NC)
+        # an outlook day ends at 12 UTC the next morning, so the evening (01 UTC) update still belongs to the day before
+        if len(rd) and 'EXPIRE' in flds:
+            e=str(rd.record(0)['EXPIRE'])[:8]
+            if re.fullmatch(r'\d{8}',e): out['valid']=dt.datetime.strptime(e,'%Y%m%d').date()-dt.timedelta(1)
         for sr in rd.shapeRecords():
             rec=dict(zip(flds,sr.record)); lab=str(rec.get('LABEL',rec.get('DN','')))
             try: pv=float(lab); pv=pv if pv<1 else pv/100
