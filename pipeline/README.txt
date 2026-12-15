@@ -16,3 +16,5 @@ morning forecasts plus two trial models (REFS ensemble, GEFS machine-learning se
 scores finished days against SPC reports (re-read for 5 days) into state/obs_YEAR.json, and once a week relearns the
 blend into state/learned.json. A blend is used only after 75+ scored days, 10+ test days with reports, and a 1%+ gain on
 later days it was not trained on at 99% confidence. grid/score.py is no longer used.
+Update 2026-12-15 (head start): every morning of Jan 1 - Dec 14, 2026 was replayed with the live code (branch replay-2026) and added
+to state/ as trk_DATE.json and obs_2026.json, so grid/track.py learns from a full year. The models were trained through 2025.
