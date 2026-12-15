@@ -60,7 +60,9 @@ table{border-collapse:collapse;font-size:13px;width:100%}td,th{padding:3px 4px;b
 header p:has(.old){opacity:1}
 .risks{margin:2px 0 12px}.risks h2{font-size:15px;margin:2px 0 4px}.risks h3{margin:6px 0 2px}
 .risks button{display:grid;grid-template-columns:10px 1fr auto;gap:8px;align-items:center;width:100%;min-height:44px;padding:5px 8px;margin:3px 0;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font:14px/1.25 Inter,sans-serif;text-align:left;cursor:pointer}
-.risks i{width:10px;height:26px;border-radius:3px}.risks small{display:block;color:var(--muted);font-size:12px}
+.risks i{width:10px;height:26px;border-radius:3px}.rkey{position:absolute;z-index:800;top:10px;left:54px;right:10px;display:flex;flex-wrap:wrap;gap:5px;pointer-events:none}.rkey span{display:flex;align-items:center;gap:6px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:5px;padding:3px 8px;font:600 12px/1.3 Inter,sans-serif}.rkey i{width:12px;height:12px;border-radius:3px}
+@media(max-width:820px){.rkey{left:10px}}
+.risks .all{display:inline-block;width:auto;min-height:36px;padding:4px 10px;margin:0 0 2px;font-weight:600;font-size:13px}.risks small{display:block;color:var(--muted);font-size:12px}
 details{margin-top:12px}summary{cursor:pointer;font-weight:600;font-size:14px;padding:6px 0}
 .ctl{display:grid;gap:8px;margin:6px 0 4px}
 label.lbl{font-size:12px;color:var(--muted);font-weight:600;display:block;margin-bottom:2px}
@@ -247,7 +249,7 @@ const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const CELLS=(()=>{const u=b64(GR.cells); const a=new Uint16Array(u.buffer); return Array.from(a)})();
 const CLL=CELLS.map(k=>{const r=Math.floor(k/GR.ncol), c=k%GR.ncol; return [GR.lat0-GR.step*r, GR.lon0+GR.step*c]});
 const CIDX=new Map(CELLS.map((k,i)=>[k,i]));
-const HAZ=[['torn','Tornadoes','#d7191c'],['torn_ef2plus','Strong tornadoes (EF2+)','#7a0177'],['ef3plus','Violent tornadoes (EF3+)','#49006a'],['hail','Hail','#1a9641'],['hail_2in','Large hail (2"+)','#006837'],['wind','Damaging wind','#2b83ba'],['wind_65kt','Severe wind (75+ mph)','#08306b'],['snow_any','Snow','#6baed6'],['snow_days','Heavy snow','#1c9ad6'],['blizzard_days','Blizzard','#54278f'],['frzr','Freezing rain','#dd3497'],['ice_days','Ice storm','#c51b8a'],['hurricane','Hurricane','#e6550d'],['named_storm','Tropical storm or hurricane','#fd8d3c'],['tmax','High temperature',null],['tmin','Low temperature',null]];
+const HAZ=[['torn','Tornadoes','#d7191c'],['torn_ef2plus','Strong tornadoes (EF2+)','#7a0177'],['ef3plus','Violent tornadoes (EF3+)','#49006a'],['hail','Hail','#1a9641'],['hail_2in','Large hail (2"+)','#006837'],['wind','Damaging wind','#2b83ba'],['wind_65kt','Severe wind (75+ mph)','#08306b'],['snow_any','Snow','#6baed6'],['snow_days','Heavy snow','#7b4fc9'],['blizzard_days','Blizzard','#54278f'],['frzr','Freezing rain','#dd3497'],['ice_days','Ice storm','#c51b8a'],['hurricane','Hurricane','#e6550d'],['named_storm','Tropical storm or hurricane','#fd8d3c'],['tmax','High temperature',null],['tmin','Low temperature',null]];
 const HN=Object.fromEntries(HAZ.map(h=>[h[0],h]));
 const DAILY_T={torn:[2,5,10,15,30,45],torn_ef2plus:[1,2,5,10,15,30],hail:[5,15,30,45,60,75],hail_2in:[2,5,10,15,30,45],wind:[5,15,30,45,60,75],wind_65kt:[2,5,10,15,30,45],snow_days:[5,15,30,45,60,75],ice_days:[2,5,10,15,30,45],blizzard_days:[2,5,10,15,30,45],hurricane:[1,2,5,10,20,40],named_storm:[1,2,5,10,20,40],ef3plus:[0.5,1,2,5,10,15],snow_any:[5,15,30,45,60,75],frzr:[5,15,30,45,60,75]};
 const WIN_T=[5,10,20,35,50,70];
@@ -260,7 +262,7 @@ function clearGrid(){if(gridLayer){map.removeLayer(gridLayer);gridLayer=null} ho
 let hoverFn=null;
 const hov=e=>{if(!hoverFn) return; const r=Math.round((GR.lat0-e.latlng.lat)/GR.step), c=Math.round((e.latlng.lng-GR.lon0)/GR.step); const i=CIDX.get(r*GR.ncol+c); const h=$('hover');
   if(i==null){h.style.display='none';return} const t=hoverFn(i); if(!t){h.style.display='none';return}
-  h.innerHTML=t; h.style.display='block'; const p=e.containerPoint, m=$('map').getBoundingClientRect(); h.style.left=(m.left+window.scrollX+p.x+14)+'px'; h.style.top=(m.top+window.scrollY+p.y+14)+'px'};
+  h.innerHTML=t; h.style.display='block'; const p=e.containerPoint, m=$('map').getBoundingClientRect(), q=h.offsetParent&&h.offsetParent!==document.body?h.offsetParent.getBoundingClientRect():{left:-scrollX,top:-scrollY}; h.style.left='0px'; h.style.left=(m.left-q.left+Math.max(4,Math.min(p.x+14,m.width-h.offsetWidth-6)))+'px'; h.style.top=(m.top-q.top+p.y+14)+'px'};
 map.on('mousemove',hov); map.on('click',hov);
 {const g=$('grab'),pn=$('panel'); g.onclick=()=>{const mn=pn.classList.toggle('min'); g.textContent=mn?'Show menu':'Hide menu'; g.setAttribute('aria-expanded',String(!mn))}; addEventListener('resize',()=>map.invalidateSize());}
 map.on('mouseout',()=>{$('hover').style.display='none'});
@@ -368,25 +370,59 @@ async function showSurge(v){
 }
 // ---------- biggest risks, today and tomorrow ----------
 const FAM={torn_ef2plus:'torn',ef3plus:'torn',hail_2in:'hail',wind_65kt:'wind',blizzard_days:'snow_days',ice_days:'frzr',hurricane:'named_storm'};
+const RISKCOL={torn:'#d7191c',hail:'#1a9641',wind:'#2b83ba',snow_days:'#7b4fc9',frzr:'#dd3497',named_storm:'#e6700d'};
 function topRisks(di,max){
   const out=[]; for(const [k,name,hex] of HAZ){ if(!hex||k==='snow_any') continue; const src=GR.src?.['day'+di]?.[k]; if(!src||/^normal/.test(src)) continue;
     const v=decode(GR.layers['day'+di][k],'p'), th=DAILY_T[k]; let m=0; for(const x of v) if(x>m) m=x; if(m<th[0]) continue;
     let l=0; while(l<th.length-1&&m>=th[l+1]) l++; const s=l+1+(l<th.length-1?(m-th[l])/(th[l+1]-th[l]):0);
     const st=new Map(); v.forEach((x,i)=>{if(x>=m*.6&&x>=th[0]){const a=(CNAMES[i]||'').slice(-2); if(NAMES[a]) st.set(a,Math.max(st.get(a)||0,x))}});
     const w=[...st].sort((a,b)=>b[1]-a[1]).map(x=>NAMES[x[0]]);
-    out.push({k,name,hex,m,s,where:w.slice(0,3).join(', ')+(w.length>3?` +${w.length-3} more`:'')}); }
+    out.push({k,name,hex:RISKCOL[FAM[k]||k]||hex,v,th,m,s,where:w.slice(0,3).join(', ')+(w.length>3?` +${w.length-3} more`:'')}); }
   out.sort((a,b)=>b.s-a.s); const seen=new Set(); return out.filter(r=>{const f=FAM[r.k]||r.k; if(seen.has(f)) return false; seen.add(f); return true}).slice(0,max);
 }
 function risksHtml(opts){ const n=innerWidth<=820?2:3;
   return `<section class="risks" aria-label="Top risks"><h2>Top risks</h2>${opts.slice(0,2).map(([di,lab])=>{const r=topRisks(di,n);
-    return `<h3>${esc(lab)}</h3>${r.length?r.map(x=>`<button type="button" data-h="${x.k}" data-d="${di}"><i style="background:${x.hex}"></i><span>${esc(x.name)}<small>${esc(x.where)}</small></span><b>up to ${Math.round(x.m)}%</b></button>`).join(''):'<p class="note">Nothing stands out.</p>'}`}).join('')}</section>`}
+    return `<h3>${esc(lab)}</h3>${r.length?`<button type="button" class="all" data-h="top" data-d="${di}">Show all on map</button>`+r.map(x=>`<button type="button" data-h="${x.k}" data-d="${di}"><i style="background:${x.hex}"></i><span>${esc(x.name)}<small>${x.where?'Parts of '+esc(x.where):''}</small></span><b>up to ${pct(x.m)}</b></button>`).join(''):'<p class="note">Nothing stands out.</p>'}`}).join('')}</section>`}
+// All of a day's top risks on one map: only the places at risk are shaded, one color per risk, darker = higher chance, stripes = more than one.
+const RiskLayer=L.Layer.extend({
+  initialize(R){this.R=R; const nr=Math.max(...CELLS.map(k=>Math.floor(k/GR.ncol)))+2; this.nr=nr;
+    this.g=R.map(r=>{const g=new Float32Array(nr*GR.ncol).fill(NaN); CELLS.forEach((k,i)=>g[k]=r.v[i]); return g});
+    this.rgb=R.map(r=>[1,3,5].map(i=>parseInt(r.hex.slice(i,i+2),16)));},
+  onAdd(m){this._m=m; this._c=L.DomUtil.create('canvas','leaflet-zoom-hide'); this._c.style.pointerEvents='none'; m.getPanes().overlayPane.appendChild(this._c); m.on('moveend zoomend resize',this._draw,this); this._draw();
+    this._k=L.DomUtil.create('div','rkey',m.getContainer()); this._k.innerHTML=this.R.map(r=>`<span><i style="background:${r.hex}"></i>${esc(r.name)} ${pct(r.m)}</span>`).join('')},
+  onRemove(m){this._c.remove(); this._k.remove(); m.off('moveend zoomend resize',this._draw,this)},
+  _draw(){const m=this._m, sz=m.getSize(), c=this._c, R=this.R, N=GR.ncol, st=2; L.DomUtil.setPosition(c,m.containerPointToLayerPoint([0,0])); c.width=sz.x; c.height=sz.y;
+    const off=document.createElement('canvas'); off.width=sz.x; off.height=sz.y; const ox=off.getContext('2d'), im=ox.createImageData(sz.x,sz.y);
+    const fr=[],fc=[]; for(let y=0;y<sz.y;y+=st) fr.push((GR.lat0-m.containerPointToLatLng([0,y+st/2]).lat)/GR.step); for(let x=0;x<sz.x;x+=st) fc.push((m.containerPointToLatLng([x+st/2,0]).lng-GR.lon0)/GR.step);
+    const sh=sz.x<600?1:2, idx=new Int32Array(4), wt=new Float64Array(4), hit=[], lvl=[];
+    for(let yi=0;yi<fr.length;yi++){ const r0=Math.floor(fr[yi]), dr=fr[yi]-r0; if(r0<-1||r0>=this.nr) continue;
+      for(let xi=0;xi<fc.length;xi++){ const c0=Math.floor(fc[xi]), dc=fc[xi]-c0; if(c0<-1||c0>=N) continue;
+        let n=0; for(let a=0;a<2;a++) for(let b=0;b<2;b++){const rr=r0+a, cc=c0+b, w=(a?dr:1-dr)*(b?dc:1-dc); if(rr<0||cc<0||rr>=this.nr||cc>=N||w<=0) continue; const q=rr*N+cc; if(Number.isNaN(this.g[0][q])) continue; idx[n]=q; wt[n++]=w}
+        let W=0; for(let i=0;i<n;i++) W+=wt[i]; if(W<=0.15) continue;
+        hit.length=0; for(let j=0;j<R.length;j++){let v=0; for(let i=0;i<n;i++) v+=wt[i]*this.g[j][idx[i]]; v/=W; const th=R[j].th; if(v<th[0]) continue; let l=0; while(l<th.length-1&&v>=th[l+1]) l++; hit.push(j); lvl[j]=l}
+        if(!hit.length) continue;
+        const j=hit[((xi+yi)>>sh)%hit.length], k=this.rgb[j], al=Math.min(240,135+38*lvl[j]);
+        for(let dy=0;dy<st;dy++) for(let dx=0;dx<st;dx++){const X=xi*st+dx,Y=yi*st+dy; if(X>=sz.x||Y>=sz.y) continue; const o=(Y*sz.x+X)*4; im.data[o]=k[0];im.data[o+1]=k[1];im.data[o+2]=k[2];im.data[o+3]=al}}}
+    ox.putImageData(im,0,0);
+    const ctx=c.getContext('2d'); ctx.save();
+    if(states){ctx.beginPath(); states.features.forEach(f=>{const P=f.geometry.type==='MultiPolygon'?f.geometry.coordinates:[f.geometry.coordinates]; P.forEach(p=>p.forEach(ring=>ring.forEach(([lo,la],i)=>{const q=m.latLngToContainerPoint([la,lo]); i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y)})))}); ctx.clip('evenodd')}
+    ctx.drawImage(off,0,0); ctx.restore();}
+});
+const pct=v=>(v<10&&v%1?v.toFixed(1):Math.round(v))+'%';
+function showTop(di,title){
+  const R=topRisks(di,6); clear(); clearGrid(); $('status').style.display='none'; $('src').textContent='';
+  if(!R.length){ $('leg').innerHTML=`<p class="note">No storm risk stands out for ${esc(title)}.</p>`; return}
+  gridLayer=new RiskLayer(R).addTo(map);
+  hoverFn=i=>{const h=R.filter(r=>r.v[i]>=r.th[0]).sort((a,b)=>b.v[i]-a.v[i]); return h.length?`<b>${esc(CNAMES[i]||'')}</b>${h.map(r=>`<br><span style="color:${r.hex}">■</span> ${esc(r.name)} ${pct(r.v[i])}`).join('')}<br><span style="color:var(--muted)">chance within 25 miles</span>`:''};
+  $('leg').innerHTML=legend(R.map(r=>[r.hex,`${r.name}: up to ${pct(r.m)} (shaded from ${r.th[0]}%)`]),'Top risks, '+title)+'<p class="note">Darker means a higher chance within 25 miles. Stripes mean more than one risk. Tap the map for details.</p>';
+}
 const TABS={
  daily(){ const days=GR.days.slice(0,8); const t=new Date(), today=`${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`;
    const opts=days.map((d,i)=>[i,d]).filter(([i,d])=>d>=today).map(([i,d])=>[i,(d===today?'Today, ':'')+fmtD(d)]);
-   panel(sel('h','Storm type',HAZOPT)+sel('d','Day',opts.length?opts:[[7,fmtD(days[7])]]), DAILY_ITEMS);
+   panel(sel('h','Storm type',[['top','Top risks (all types)']].concat(HAZOPT))+sel('d','Day',opts.length?opts:[[7,fmtD(days[7])]]), DAILY_ITEMS);
    $('side').insertAdjacentHTML('afterbegin',risksHtml(opts));
    document.querySelectorAll('.risks button').forEach(b=>b.onclick=()=>{$('h').value=b.dataset.h; $('d').value=b.dataset.d; $('h').onchange()});
-   wire(['h','d'],()=>{const k=$('h').value,d=+$('d').value; const t=k.startsWith('tm'); showGrid(k,'day'+d,t?'t':'day',(t?(k==='tmax'?'Forecast high':'Forecast low'):'Chance within 25 miles')+', '+fmtD(days[d]))}) },
+   wire(['h','d'],()=>{const k=$('h').value,d=+$('d').value; if(k==='top') return showTop(d,fmtD(days[d])); const t=k.startsWith('tm'); showGrid(k,'day'+d,t?'t':'day',(t?(k==='tmax'?'Forecast high':'Forecast low'):'Chance within 25 miles')+', '+fmtD(days[d]))}) },
  weekly(){ const W=[['wk1','Week 1 ('+fmtD(GR.win.wk1[0])+' – '+fmtD(GR.win.wk1[1])+')'],['wk2','Week 2 ('+fmtD(GR.win.wk2[0])+' – '+fmtD(GR.win.wk2[1])+')'],['wk34','Weeks 3–4 ('+fmtD(GR.win.wk34[0])+' – '+fmtD(GR.win.wk34[1])+')']];
    panel(sel('h','Storm type',HAZOPT)+sel('w','Week',W), WEEKLY_ITEMS);
    wire(['h','w'],()=>{const k=$('h').value,w=$('w').value; const t=k.startsWith('tm'); showGrid(k,w,t?'t':'win',(t?(k==='tmax'?'Average high':'Average low'):'Chance of at least one day within 25 miles')+', '+W.find(x=>x[0]===w)[1])}) },
