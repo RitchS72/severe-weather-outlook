@@ -34,6 +34,7 @@ if [ -n "$HRRR_D" ]; then
 else python3 predict_hrrr.py; fi
 python3 track.py after || true                   # save this morning's forecasts once a day
 python3 nhc_live.py || true
+timeout 300 python3 tc_models.py || rm -f tcm.json    # hurricane model tracks, only for storms in range
 python3 enso_live.py || true
 python3 hourly.py || true
 RUNDATE=$(python3 -c "import numpy as np; print(np.load('pred.npz',allow_pickle=True)['run'])")
