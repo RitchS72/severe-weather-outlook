@@ -5,6 +5,10 @@ on:
     # GitHub often skips or delays scheduled runs, so ask three times an hour; a run with nothing new stops early
     - cron: '7,27,47 * * * *'
   workflow_dispatch:
+    inputs:
+      force:
+        description: 'Rebuild even if there is no new NOAA data (yes or no)'
+        default: 'yes'
 
 permissions:
   contents: write
@@ -49,7 +53,7 @@ jobs:
       - name: Build the map
         id: build
         env:
-          FORCE: ${{ github.event_name == 'workflow_dispatch' && 'yes' || 'no' }}
+          FORCE: ${{ inputs.force || 'no' }}
         run: |
           bash pipeline/run_hourly.sh 2>&1 | tee build.log
           if grep -q '^BUILT' build.log; then echo "built=yes" >> "$GITHUB_OUTPUT"; else echo "built=no" >> "$GITHUB_OUTPUT"; fi
