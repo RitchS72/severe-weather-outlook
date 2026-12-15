@@ -1,29 +1,272 @@
 [
 {
-"day": "2026-12-13",
+"day": "2026-12-05",
+"torn": {
+"reports": 23,
+"cells_hit": 35,
+"fc_sum": 8.250520144506924,
+"fc_sum_raw": 8.250520144506924,
+"brier": 0.010196315347798279,
+"brier_normal": 0.010686839029219004,
+"src": "morning"
+},
+"hail": {
+"reports": 33,
+"cells_hit": 32,
+"fc_sum": 16.300535050573483,
+"fc_sum_raw": 16.300535050573483,
+"brier": 0.008365450070876065,
+"brier_normal": 0.009733040284472907,
+"src": "morning"
+},
+"wind": {
+"reports": 36,
+"cells_hit": 48,
+"fc_sum": 8.709785928788277,
+"fc_sum_raw": 8.709785928788277,
+"brier": 0.014096708606937411,
+"brier_normal": 0.014558179786992621,
+"src": "morning"
+}
+},
+{
+"day": "2026-12-06",
+"torn": {
+"reports": 39,
+"cells_hit": 49,
+"fc_sum": 18.55921684347649,
+"fc_sum_raw": 18.55921684347649,
+"brier": 0.013351959306172848,
+"brier_normal": 0.014913441665041315,
+"src": "morning"
+},
+"hail": {
+"reports": 4,
+"cells_hit": 6,
+"fc_sum": 10.879035683145727,
+"fc_sum_raw": 10.879035683145727,
+"brier": 0.0017760430215924704,
+"brier_normal": 0.0018377155359395802,
+"src": "morning"
+},
+"wind": {
+"reports": 131,
+"cells_hit": 113,
+"fc_sum": 53.264667005335646,
+"fc_sum_raw": 53.264667005335646,
+"brier": 0.029475795390643756,
+"brier_normal": 0.03416150891989536,
+"src": "morning"
+}
+},
+{
+"day": "2026-12-07",
 "torn": {
 "reports": 0,
 "cells_hit": 0,
-"fc_sum": 3.0150000000000006,
-"brier": 4.438228080931944e-05,
-"src": "hrrr_spc",
-"brier_normal": 1.9236664622930717e-06
+"fc_sum": 0.5989515928016627,
+"fc_sum_raw": 0.5989515928016627,
+"brier": 3.1180349991981247e-07,
+"brier_normal": 1.662438223208929e-06,
+"src": "morning"
 },
 "hail": {
-"reports": 9,
-"cells_hit": 11,
-"fc_sum": 7.59,
-"brier": 0.0029151287553648075,
-"src": "hrrr_spc",
-"brier_normal": 0.00335334917228694
+"reports": 0,
+"cells_hit": 0,
+"fc_sum": 0.3688420157397329,
+"fc_sum_raw": 0.3688420157397329,
+"brier": 2.585840196931167e-08,
+"brier_normal": 2.0423359153913282e-06,
+"src": "morning"
+},
+"wind": {
+"reports": 0,
+"cells_hit": 0,
+"fc_sum": 7.357560322847069,
+"fc_sum_raw": 7.357560322847069,
+"brier": 0.00019400585317606956,
+"brier_normal": 1.0025050697402429e-05,
+"src": "morning"
+}
+},
+{
+"day": "2026-12-08",
+"torn": {
+"reports": 0,
+"cells_hit": 0,
+"fc_sum": 0.3361525043457176,
+"fc_sum_raw": 0.3361525043457176,
+"brier": 1.4303050762253286e-08,
+"brier_normal": 1.8243369961161284e-06,
+"src": "morning"
+},
+"hail": {
+"reports": 0,
+"cells_hit": 0,
+"fc_sum": 0.32955723052715463,
+"fc_sum_raw": 0.32955723052715463,
+"brier": 1.020689802165434e-08,
+"brier_normal": 2.2685815627982972e-06,
+"src": "morning"
+},
+"wind": {
+"reports": 0,
+"cells_hit": 0,
+"fc_sum": 0.43511735179728234,
+"fc_sum_raw": 0.43511735179728234,
+"brier": 3.925574201326439e-07,
+"brier_normal": 1.0783850922338557e-05,
+"src": "morning"
+}
+},
+{
+"day": "2026-12-09",
+"torn": {
+"reports": 0,
+"cells_hit": 0,
+"fc_sum": 0.33020122890060344,
+"fc_sum_raw": 0.33020122890060344,
+"brier": 1.0261580219919447e-08,
+"brier_normal": 1.8915411411192083e-06,
+"src": "morning"
+},
+"hail": {
+"reports": 0,
+"cells_hit": 0,
+"fc_sum": 0.33246119361927573,
+"fc_sum_raw": 0.33246119361927573,
+"brier": 1.0440408126669627e-08,
+"brier_normal": 2.268308728993971e-06,
+"src": "morning"
 },
 "wind": {
 "reports": 1,
 "cells_hit": 2,
-"fc_sum": 9.445,
-"brier": 0.0007221719803801349,
-"src": "hrrr",
-"brier_normal": 0.0006187385039852849
+"fc_sum": 0.35456967426784125,
+"fc_sum_raw": 0.35456967426784125,
+"brier": 0.0006118396572627026,
+"brier_normal": 0.0006207479700093387,
+"src": "morning"
+}
+},
+{
+"day": "2026-12-10",
+"torn": {
+"reports": 2,
+"cells_hit": 3,
+"fc_sum": 0.5742268218394846,
+"fc_sum_raw": 0.5742268218394846,
+"brier": 0.0009182553099705674,
+"brier_normal": 0.000920108025433671,
+"src": "morning"
+},
+"hail": {
+"reports": 1,
+"cells_hit": 2,
+"fc_sum": 0.3435511439041518,
+"fc_sum_raw": 0.3435511439041518,
+"brier": 0.0006127942435830017,
+"brier_normal": 0.0006146936454290274,
+"src": "morning"
+},
+"wind": {
+"reports": 2,
+"cells_hit": 3,
+"fc_sum": 1.5335850120537033,
+"fc_sum_raw": 1.5335850120537033,
+"brier": 0.0009216475443866314,
+"brier_normal": 0.000922065678215364,
+"src": "morning"
+}
+},
+{
+"day": "2026-12-11",
+"torn": {
+"reports": 0,
+"cells_hit": 0,
+"fc_sum": 0.34475739381713655,
+"fc_sum_raw": 0.34475739381713655,
+"brier": 1.6579681301275724e-08,
+"brier_normal": 1.5371869824070977e-06,
+"src": "morning"
+},
+"hail": {
+"reports": 0,
+"cells_hit": 0,
+"fc_sum": 0.33447569111866426,
+"fc_sum_raw": 0.33447569111866426,
+"brier": 1.1014715366905607e-08,
+"brier_normal": 1.9792902844499974e-06,
+"src": "morning"
+},
+"wind": {
+"reports": 0,
+"cells_hit": 0,
+"fc_sum": 0.43445322352380955,
+"fc_sum_raw": 0.43445322352380955,
+"brier": 6.951890820112085e-08,
+"brier_normal": 1.0080808216873208e-05,
+"src": "morning"
+}
+},
+{
+"day": "2026-12-12",
+"torn": {
+"reports": 0,
+"cells_hit": 0,
+"fc_sum": 1.0474795512120267,
+"fc_sum_raw": 1.0474795512120267,
+"brier": 4.736828389667899e-06,
+"brier_normal": 1.510793087035879e-06,
+"src": "morning"
+},
+"hail": {
+"reports": 1,
+"cells_hit": 2,
+"fc_sum": 1.7911489799984799,
+"fc_sum_raw": 1.7911489799984799,
+"brier": 0.0006239697754911322,
+"brier_normal": 0.0006095306266119222,
+"src": "morning"
+},
+"wind": {
+"reports": 0,
+"cells_hit": 0,
+"fc_sum": 2.394976839763843,
+"fc_sum_raw": 2.394976839763843,
+"brier": 3.146736953886292e-05,
+"brier_normal": 1.0161161357369372e-05,
+"src": "morning"
+}
+},
+{
+"day": "2026-12-13",
+"torn": {
+"reports": 0,
+"cells_hit": 0,
+"fc_sum": 4.117110114002785,
+"fc_sum_raw": 4.117110114002785,
+"brier": 5.298484924624849e-05,
+"brier_normal": 1.5682909999552007e-06,
+"src": "morning"
+},
+"hail": {
+"reports": 11,
+"cells_hit": 11,
+"fc_sum": 8.386238217036803,
+"fc_sum_raw": 8.386238217036803,
+"brier": 0.0028266224451064326,
+"brier_normal": 0.0033528026978085356,
+"src": "morning"
+},
+"wind": {
+"reports": 7,
+"cells_hit": 8,
+"fc_sum": 12.330717087482949,
+"fc_sum_raw": 12.330717087482949,
+"brier": 0.002199253740654903,
+"brier_normal": 0.002438428668325602,
+"src": "morning"
 }
 },
 {
@@ -31,26 +274,29 @@
 "torn": {
 "reports": 1,
 "cells_hit": 1,
-"fc_sum": 8.9,
-"brier": 0.0004086143470263642,
-"src": "gefs",
-"brier_normal": 0.0003088289393010423
+"fc_sum": 6.495297272138169,
+"fc_sum_raw": 6.495297272138169,
+"brier": 0.0004004103608253029,
+"brier_normal": 0.0003071356258280165,
+"src": "morning"
 },
 "hail": {
 "reports": 0,
 "cells_hit": 0,
-"fc_sum": 7.285,
-"brier": 7.813458001226242e-05,
-"src": "gefs",
-"brier_normal": 2.789699570815451e-06
+"fc_sum": 3.174969186811893,
+"fc_sum_raw": 3.174969186811893,
+"brier": 2.448055952195044e-05,
+"brier_normal": 2.1207314377436025e-06,
+"src": "morning"
 },
 "wind": {
-"reports": 11,
-"cells_hit": 11,
-"fc_sum": 21.080000000000002,
-"brier": 0.003373451870018393,
-"src": "gefs",
-"brier_normal": 0.0033260652973635813
+"reports": 17,
+"cells_hit": 12,
+"fc_sum": 13.244632568489097,
+"fc_sum_raw": 13.244632568489097,
+"brier": 0.0032860742998504673,
+"brier_normal": 0.0036287723442869685,
+"src": "morning"
 }
 }
 ]
