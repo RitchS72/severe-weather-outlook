@@ -16,3 +16,8 @@ morning forecasts plus two trial models (REFS ensemble, GEFS machine-learning se
 scores finished days against SPC reports (re-read for 5 days) into state/obs_YEAR.json, and once a week relearns the
 blend into state/learned.json. A blend is used only after 75+ scored days, 10+ test days with reports, and a 1%+ gain on
 later days it was not trained on at 99% confidence. grid/score.py is no longer used.
+Update 2026-12-15 (head start): every morning of Jan 1 - Dec 14, 2026 was replayed with the live code (branch replay-2026) and added
+to state/ as trk_DATE.json and obs_2026.json, so grid/track.py learns from a full year. The models were trained through 2025.
+Update 2026-12-15 (Tropics tab): grid/tc_models.py reads NHC's public guidance files (ftp.nhc.noaa.gov/atcf/aid_public) and CurrentStorms.json for
+every active Atlantic and eastern/central Pacific system: position, winds, pressure, movement, and the NHC, HAFS-A/B, HWRF, HMON, GFS, Google DeepMind
+and consensus tracks. They are shown as given and are not mixed into the map's odds. Tested on the 2026 season's files.

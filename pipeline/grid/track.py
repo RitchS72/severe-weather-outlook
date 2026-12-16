@@ -81,7 +81,7 @@ def cells():
 def snap_due():
     t=now(); return dt.timedelta(hours=12,minutes=30)<=t-dt.datetime.combine(t.date(),dt.time())<=dt.timedelta(hours=21) and not os.path.exists(f'{ST}trk_{t.date()}.json')
 def fetch():
-    use={n for n,m in load(ST+'learned.json',{}).get('use',{}).items()}
+    use={n for n,m in load(ST+'learned.json',{}).get('use',{}).items() if any(not c.startswith('spc') for c in m['cols'])}      # SPC comes with every build
     if not (snap_due() or use): return
     day=now().date(); f=GD+'cand.pkl'
     if now().hour<6: day-=dt.timedelta(1)

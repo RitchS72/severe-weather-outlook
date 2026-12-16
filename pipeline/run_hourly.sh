@@ -10,7 +10,8 @@ export STATE_DIR="$SRC/../state"; [ -d "$STATE_DIR" ] || export STATE_DIR=/home/
 cd /home/claude/grid
 NEW=$(python3 check_new.py)
 echo "$NEW"
-if [ -z "$NEW" ]; then echo "NO_UPDATE"; exit 0; fi
+# a run started by hand rebuilds unless told not to (the outside timer sends force=no), so page or settings changes go live without waiting for new NOAA data
+if [ -z "$NEW" ] && [ "$FORCE" != "yes" ]; then echo "NO_UPDATE"; exit 0; fi
 GEFS=$(echo "$NEW" | awk '/^GEFS/{print $2}')
 # if the saved GEFS forecast is missing or older than the last one used (GitHub can clear its cache), make it again
 if [ -z "$GEFS" ]; then GEFS=$(python3 -c "
@@ -33,6 +34,7 @@ if [ -n "$HRRR_D" ]; then
 else python3 predict_hrrr.py; fi
 python3 track.py after || true                   # save this morning's forecasts once a day
 python3 nhc_live.py || true
+timeout 300 python3 tc_models.py || rm -f tcm.json    # hurricane model tracks, only for storms in range
 python3 enso_live.py || true
 python3 hourly.py || true
 RUNDATE=$(python3 -c "import numpy as np; print(np.load('pred.npz',allow_pickle=True)['run'])")

@@ -41,8 +41,8 @@ jobs:
           sudo mkdir -p /home/claude && sudo chown -R "$USER" /home/claude
           for d in gefs grid hurr hrrr ecmwf; do mkdir -p /home/claude/$d; cp pipeline/$d/* /home/claude/$d/; done
           python -m pip install -q "scikit-learn==1.9.1" "numpy==2.5.3" scipy eccodes requests pyshp matplotlib
-          python -W ignore replay/replay.py $DAYS out 2>&1 | grep -v 'no track-record'
-          echo "name=replay-$(echo $DAYS | tr ' ' '_')" >> "$GITHUB_ENV"
+          python -W ignore replay/replay_all.py $DAYS out 2>&1 | grep -v 'no track-record'
+          echo "name=all-$(echo $DAYS | tr ' ' '_')" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ env.name }}
