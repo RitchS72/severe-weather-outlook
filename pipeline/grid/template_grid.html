@@ -303,7 +303,7 @@ const WIN_T=[5,10,20,35,50,70];
 const NORM_T=[0.1,0.25,0.5,1,2,4];
 function ramp(hex,n){const c=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)); return Array.from({length:n},(_,i)=>{const t=i/(n-1); const mix=t<0.6?c.map(v=>Math.round(255+(v-255)*(0.3+0.7*t/0.6))):c.map(v=>Math.round(v*(1-0.55*(t-0.6)/0.4))); return `rgb(${mix.join(',')})`})}
 const TCOL=[[-999,'#4b0082'],[0,'#3f00ff'],[10,'#0050ff'],[20,'#00a0ff'],[30,'#00d7d7'],[40,'#7fe08a'],[50,'#e8f06a'],[60,'#ffc84a'],[70,'#ff9a3a'],[80,'#ff5a2a'],[90,'#e0101a'],[100,'#8b0010']];
-const tColor=v=>{let c=TCOL[0][1]; for(const [t,col] of TCOL) if(v>=t) c=col; return c};
+const tColor=v=>{let c=TCOL[0][1]; for(const [t,col] of TCOL) if(v>=t) c=col; return c}; tColor.bins=TCOL;
 let gridLayer=null;
 function clearGrid(){if(gridLayer){map.removeLayer(gridLayer);gridLayer=null} hoverFn=null; $('hover').style.display='none'}
 let hoverFn=null;
@@ -314,28 +314,51 @@ map.on('mousemove',hov); map.on('click',hov);
 {const g=$('grab'),pn=$('panel'); g.onclick=()=>{const mn=pn.classList.toggle('min'); g.textContent=mn?'Show menu':'Hide menu'; g.setAttribute('aria-expanded',String(!mn))}; addEventListener('resize',()=>map.invalidateSize());}
 map.on('mouseout',()=>{$('hover').style.display='none'});
 const rend=L.canvas({padding:.2});
+// ---------- smooth shading ----------
+// Values become a "level" (0 = the first color starts, 1 = the second, and so on) and a smooth curve (cubic B-spline) is fitted through the map squares.
+// Every square keeps at least its own color level at its center, so smoothing never hides or lowers a spot. Pop-ups still use the exact numbers.
+const SUB=8, GNR=Math.max(...CELLS.map(k=>Math.floor(k/GR.ncol)))+2, GNC=GR.ncol, FW=(GNC-1)*SUB+1, FH=(GNR-1)*SUB+1;
+const levelOf=(v,T)=>{const n=T.length; if(v<T[0]) return Math.max(-1,(v-T[0])/Math.abs(T[0]||1)); let i=0; while(i<n-1&&v>=T[i+1]) i++; const w=i<n-1?T[i+1]-T[i]:n>1?T[n-1]-T[n-2]:1; return i+Math.min(.98,(v-T[i])/w)};
+const SPL=Array.from({length:SUB},(_,k)=>{const t=k/SUB,u=1-t; return [u*u*u/6,(3*t*t*t-6*t*t+4)/6,(-3*t*t*t+3*t*t+3*t+1)/6,t*t*t/6]});
+function smoothField(vals,keep){   // vals: one level per map square -> fine grid, SUB points per square
+  const N=GNR*GNC, g=new Float32Array(N).fill(NaN); CELLS.forEach((k,i)=>g[k]=vals[i]);
+  for(let p=0;p<4;p++){const h=g.slice(); for(let r=0;r<GNR;r++) for(let c=0;c<GNC;c++){const k=r*GNC+c; if(!Number.isNaN(h[k])) continue; let a=0,n=0; for(let y=-1;y<2;y++) for(let x=-1;x<2;x++){const R=r+y,C=c+x; if(R<0||C<0||R>=GNR||C>=GNC) continue; const v=h[R*GNC+C]; if(!Number.isNaN(v)){a+=v;n++}} if(n) g[k]=a/n}}   // carry values past the coast
+  for(let k=0;k<N;k++) if(Number.isNaN(g[k])) g[k]=keep?-1:0;
+  const q=g.slice(), at=(r,c)=>q[(r<0?0:r>=GNR?GNR-1:r)*GNC+(c<0?0:c>=GNC?GNC-1:c)];
+  const mid=k=>{const r=Math.floor(k/GNC), c=k%GNC; return (16*at(r,c)+4*(at(r-1,c)+at(r+1,c)+at(r,c-1)+at(r,c+1))+at(r-1,c-1)+at(r-1,c+1)+at(r+1,c-1)+at(r+1,c+1))/36};
+  if(keep) for(let t=0;t<14;t++){let any=false; const add=[]; CELLS.forEach((k,i)=>{const L=vals[i]; if(L<0) return; const want=Math.floor(L+1e-6)+.1, d=want-mid(k); if(d>.005) add.push([k,d])}); add.forEach(([k,d])=>{q[k]+=d*1.3; any=true}); if(!any) break}
+  const A=new Float32Array(GNR*FW), U=new Float32Array(FH*FW);
+  for(let r=0;r<GNR;r++) for(let X=0;X<FW;X++){const c=Math.floor(X/SUB), b=SPL[X%SUB]; A[r*FW+X]=b[0]*at(r,c-1)+b[1]*at(r,c)+b[2]*at(r,c+1)+b[3]*at(r,c+2)}
+  const cl=r=>(r<0?0:r>=GNR?GNR-1:r)*FW;
+  for(let Y=0;Y<FH;Y++){const r=Math.floor(Y/SUB), b=SPL[Y%SUB], a0=cl(r-1),a1=cl(r),a2=cl(r+1),a3=cl(r+2); for(let X=0;X<FW;X++) U[Y*FW+X]=b[0]*A[a0+X]+b[1]*A[a1+X]+b[2]*A[a2+X]+b[3]*A[a3+X]}
+  return U}
+const rgbOf=c=>{const t=document.createElement('canvas').getContext('2d'); t.fillStyle=c; t.fillRect(0,0,1,1); return [...t.getImageData(0,0,1,1).data].slice(0,3)};
+// paint(L,G,n,x,y,o,d): levels and edge widths of each field at one pixel -> color written to d[o..o+3]
+function paintFields(m,canvas,F,paint){
+  const sz=m.getSize(), hi=(window.devicePixelRatio||1)>=1.5&&sz.x*sz.y<7e5?2:1, st=sz.x*sz.y>1.6e6?2:1/hi, w=Math.ceil(sz.x/st), h=Math.ceil(sz.y/st), n=F.length; L.DomUtil.setPosition(canvas,m.containerPointToLayerPoint([0,0])); canvas.width=sz.x*hi; canvas.height=sz.y*hi; canvas.style.width=sz.x+'px'; canvas.style.height=sz.y+'px';
+  const off=document.createElement('canvas'); off.width=w; off.height=h; const ox=off.getContext('2d'), im=ox.createImageData(w,h), d=im.data, k=SUB/GR.step;
+  const fy=new Float64Array(h+1), fx=new Float64Array(w+1); for(let y=0;y<=h;y++) fy[y]=(GR.lat0-m.containerPointToLatLng([0,(y+.5)*st]).lat)*k; for(let x=0;x<=w;x++) fx[x]=(m.containerPointToLatLng([(x+.5)*st,0]).lng-GR.lon0)*k;
+  const V=new Float64Array(n), G=new Float64Array(n), pad=SUB;
+  for(let y=0;y<h;y++){ const a=fy[y]; if(a<-pad||a>FH-1+pad) continue; const a1=Math.max(0,Math.min(FH-1.001,a)), r=Math.floor(a1), dr=a1-r, sy=fy[y+1]-fy[y];
+    for(let x=0;x<w;x++){ const b=fx[x]; if(b<-pad||b>FW-1+pad) continue; const b1=Math.max(0,Math.min(FW-1.001,b)), c=Math.floor(b1), dc=b1-c, sx=fx[x+1]-fx[x], q=r*FW+c; let any=false;
+      for(let j=0;j<n;j++){const U=F[j], p=U[q], e=U[q+1], f=U[q+FW], g=U[q+FW+1], v=(p*(1-dc)+e*dc)*(1-dr)+(f*(1-dc)+g*dc)*dr; V[j]=v; if(v>-.5){any=true; const gx=(e-p)*sx, gy=(f-p)*sy; G[j]=Math.max(1e-4,1.2*Math.sqrt(gx*gx+gy*gy))}}
+      if(any) paint(V,G,x*st,y*st,(y*w+x)*4,d)}}
+  ox.putImageData(im,0,0);
+  const ctx=canvas.getContext('2d'); ctx.save(); ctx.scale(hi,hi);
+  if(states){ctx.beginPath(); states.features.forEach(f=>{const P=f.geometry.type==='MultiPolygon'?f.geometry.coordinates:[f.geometry.coordinates]; P.forEach(p=>p.forEach(ring=>ring.forEach(([lo,la],i)=>{const q=m.latLngToContainerPoint([la,lo]); i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y)})))}); ctx.clip('evenodd')}
+  ctx.imageSmoothingEnabled=true; ctx.imageSmoothingQuality='high'; ctx.drawImage(off,0,0,w*st,h*st); ctx.restore()}
+const cover=(v,g)=>{const c=v/g+.5; return c<=0?0:c>=1?1:c};
 const SmoothLayer=L.Layer.extend({
-  initialize(vals,colorOf){this.vals=vals;this.colorOf=colorOf;
-    const nr=Math.max(...CELLS.map(k=>Math.floor(k/GR.ncol)))+2; this.nr=nr; this.g=new Float32Array(nr*GR.ncol).fill(NaN);
-    CELLS.forEach((k,i)=>this.g[k]=vals[i]);},
+  initialize(vals,colorOf){
+    if(colorOf.cats){const K=Object.keys(colorOf.cats).map(Number), C=K.map(k=>rgbOf(colorOf.cats[k][0])); this.F=K.map(k=>smoothField(vals.map(v=>v===k?1:0),false));   // rain, snow, ice: smooth the outline, never mix the types
+      this.paint=(V,G,x,y,o,d)=>{let t=0,b=0,g=0; for(let j=0;j<V.length;j++){t+=V[j]; g+=V[j]>-.5?G[j]:0; if(V[j]>V[b]) b=j} const c=cover(t-.42,Math.max(1e-4,g)); if(!c) return; d[o]=C[b][0];d[o+1]=C[b][1];d[o+2]=C[b][2];d[o+3]=190*c}; return}
+    const B=colorOf.bins, T=B.map(b=>b[0]), C=B.map(b=>rgbOf(b[1])), n=C.length; if(T[0]<-900) T[0]=T[1]-10; const low=B[0][0]<-900;
+    this.F=[smoothField(vals.map(v=>low?Math.max(0,levelOf(v,T)):levelOf(v,T)),true)];
+    this.paint=(V,G,x,y,o,d)=>{const v=V[0], e=Math.round(v); if(low||e>0){const k=Math.max(0,Math.min(n-1,Math.floor(v))), a=Math.max(0,Math.min(n-1,e-1)), b=Math.max(0,Math.min(n-1,e)), c=cover(v-e,G[0]); for(let i=0;i<3;i++) d[o+i]=C[a][i]*(1-c)+C[b][i]*c; d[o+3]=190}
+      else {const c=cover(v,G[0]); if(!c) return; d[o]=C[0][0];d[o+1]=C[0][1];d[o+2]=C[0][2];d[o+3]=190*c}}},
   onAdd(m){this._m=m; this._c=L.DomUtil.create('canvas','leaflet-zoom-hide'); this._c.style.pointerEvents='none'; m.getPanes().overlayPane.appendChild(this._c); m.on('moveend zoomend resize',this._draw,this); this._draw()},
   onRemove(m){this._c.remove(); m.off('moveend zoomend resize',this._draw,this)},
-  val(lat,lon){const fr=(GR.lat0-lat)/GR.step, fc=(lon-GR.lon0)/GR.step, r0=Math.floor(fr), c0=Math.floor(fc), dr=fr-r0, dc=fc-c0; let s=0,w=0;
-    for(const [rr,cc,ww] of [[r0,c0,(1-dr)*(1-dc)],[r0,c0+1,(1-dr)*dc],[r0+1,c0,dr*(1-dc)],[r0+1,c0+1,dr*dc]]){
-      if(rr<0||cc<0||rr>=this.nr||cc>=GR.ncol) continue; const v=this.g[rr*GR.ncol+cc]; if(Number.isNaN(v)||ww<=0) continue; s+=v*ww; w+=ww}
-    return w>0.15?s/w:NaN},
-  _draw(){const m=this._m, sz=m.getSize(), c=this._c; L.DomUtil.setPosition(c,m.containerPointToLayerPoint([0,0])); c.width=sz.x; c.height=sz.y;
-    const off=document.createElement('canvas'); off.width=sz.x; off.height=sz.y; const ox=off.getContext('2d'); const im=ox.createImageData(sz.x,sz.y); const st=2;
-    const lats=[],lons=[]; for(let y=0;y<sz.y;y+=st) lats.push(m.containerPointToLatLng([0,y+st/2]).lat); for(let x=0;x<sz.x;x+=st) lons.push(m.containerPointToLatLng([x+st/2,0]).lng);
-    const cache=new Map();
-    lats.forEach((la,yi)=>{ if(la<23||la>51) return; lons.forEach((lo,xi)=>{ if(lo<-126||lo>-65) return; const v=this.val(la,lo); if(Number.isNaN(v)) return;
-      const col=this.colorOf(v); if(!col) return; let rgb=cache.get(col); if(!rgb){const t=document.createElement('canvas').getContext('2d'); t.fillStyle=col; t.fillRect(0,0,1,1); rgb=t.getImageData(0,0,1,1).data; cache.set(col,rgb)}
-      for(let dy=0;dy<st;dy++) for(let dx=0;dx<st;dx++){const X=xi*st+dx, Y=yi*st+dy; if(X>=sz.x||Y>=sz.y) continue; const o=(Y*sz.x+X)*4; im.data[o]=rgb[0];im.data[o+1]=rgb[1];im.data[o+2]=rgb[2];im.data[o+3]=190}})});
-    ox.putImageData(im,0,0);
-    const ctx=c.getContext('2d'); ctx.save();
-    if(states){ ctx.beginPath(); states.features.forEach(f=>{const polys=f.geometry.type==='MultiPolygon'?f.geometry.coordinates:[f.geometry.coordinates];
-      polys.forEach(poly=>poly.forEach(ring=>ring.forEach(([lo,la],i)=>{const p=m.latLngToContainerPoint([la,lo]); i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y)})))}); ctx.clip('evenodd') }
-    ctx.drawImage(off,0,0); ctx.restore()}
+  _draw(){paintFields(this._m,this._c,this.F,this.paint)}
 });
 const CNAMES=GR.names||[];
 function drawGrid(vals,colorOf,tip){
@@ -349,14 +372,14 @@ function showGrid(key,layerName,kind,title){
   const [k,name,hex]=HN[key]; const vals=decode(L0[key],kind==='t'?'t':kind==='n'?'n':'p'); const src=GR.src?.[layerName]?.[key];
   if(src==='nhc') title=title.replace(/^Chance[^,]*/,key==='hurricane'?'Chance of hurricane-force winds':'Chance of tropical-storm-force winds');
   if(kind==='t'){
-    drawGrid(vals,v=>tColor(v),v=>`${Math.round(v)}°F`);
+    drawGrid(vals,tColor,v=>`${Math.round(v)}°F`);
     $('leg').innerHTML=legend(TCOL.map(([t,c],i)=>[c,i===0?'Below 0°F':i===TCOL.length-1?'100°F and up':`${t}s°F`]),title);
   } else if(kind==='n'){
-    const cols=ramp(hex,NORM_T.length); const col=v=>{let c=null; NORM_T.forEach((t,i)=>{if(v>=t) c=cols[i]}); return c};
+    const cols=ramp(hex,NORM_T.length); const col=v=>{let c=null; NORM_T.forEach((t,i)=>{if(v>=t) c=cols[i]}); return c}; col.bins=NORM_T.map((t,i)=>[t,cols[i]]);
     drawGrid(vals,col,v=>`${v<0.05?'Under 0.1':v.toFixed(1)} days in an average month`);
     $('leg').innerHTML=binsLegend(NORM_T,cols,' days',title);
   } else {
-    const th=kind==='day'?DAILY_T[key]:WIN_T; const cols=ramp(hex,th.length); const col=v=>{let c=null; th.forEach((t,i)=>{if(v>=t) c=cols[i]}); return c};
+    const th=kind==='day'?DAILY_T[key]:WIN_T; const cols=ramp(hex,th.length); const col=v=>{let c=null; th.forEach((t,i)=>{if(v>=t) c=cols[i]}); return c}; col.bins=th.map((t,i)=>[t,cols[i]]);
     const nhcTxt=src==='nhc'?(key==='hurricane'?' chance of hurricane-force winds (NHC)':' chance of tropical-storm-force winds (NHC)'):'% chance within 25 miles';
     drawGrid(vals,col,v=>`${v<1?'Under 1':Math.round(v)}${src==='nhc'?'%'+nhcTxt:nhcTxt}`);
     $('leg').innerHTML=binsLegend(th,cols,'%',title);
@@ -449,28 +472,16 @@ $('me').onclick=()=>{ const b=$('me'); if(!navigator.geolocation) return meSay("
 
 // All of a day's top risks on one map: only the places at risk are shaded, one color per risk, darker = higher chance, stripes = more than one.
 const RiskLayer=L.Layer.extend({
-  initialize(R){this.R=R; const nr=Math.max(...CELLS.map(k=>Math.floor(k/GR.ncol)))+2; this.nr=nr;
-    this.g=R.map(r=>{const g=new Float32Array(nr*GR.ncol).fill(NaN); CELLS.forEach((k,i)=>g[k]=r.v[i]); return g});
-    this.rgb=R.map(r=>[1,3,5].map(i=>parseInt(r.hex.slice(i,i+2),16)));},
+  initialize(R){this.R=R; this.F=R.map(r=>smoothField(r.v.map(v=>levelOf(v,r.th)),true)); this.rgb=R.map(r=>rgbOf(r.hex))},
   onAdd(m){this._m=m; this._c=L.DomUtil.create('canvas','leaflet-zoom-hide'); this._c.style.pointerEvents='none'; m.getPanes().overlayPane.appendChild(this._c); m.on('moveend zoomend resize',this._draw,this); this._draw();
     this._k=L.DomUtil.create('div','rkey',KEYS); this._k.innerHTML=this.R.map(r=>`<span><i style="background:${r.hex}"></i>${esc(r.name)} ${pct(r.m)}</span>`).join('')},
   onRemove(m){this._c.remove(); this._k.remove(); m.off('moveend zoomend resize',this._draw,this)},
-  _draw(){const m=this._m, sz=m.getSize(), c=this._c, R=this.R, near=m.getZoom()>=5.5; c.style.opacity=near?.45:1; const  N=GR.ncol, st=2; L.DomUtil.setPosition(c,m.containerPointToLayerPoint([0,0])); c.width=sz.x; c.height=sz.y;
-    const off=document.createElement('canvas'); off.width=sz.x; off.height=sz.y; const ox=off.getContext('2d'), im=ox.createImageData(sz.x,sz.y);
-    const fr=[],fc=[]; for(let y=0;y<sz.y;y+=st) fr.push((GR.lat0-m.containerPointToLatLng([0,y+st/2]).lat)/GR.step); for(let x=0;x<sz.x;x+=st) fc.push((m.containerPointToLatLng([x+st/2,0]).lng-GR.lon0)/GR.step);
-    const sh=near?4:sz.x<600?1:2, idx=new Int32Array(4), wt=new Float64Array(4), hit=[], lvl=[];
-    for(let yi=0;yi<fr.length;yi++){ const r0=Math.floor(fr[yi]), dr=fr[yi]-r0; if(r0<-1||r0>=this.nr) continue;
-      for(let xi=0;xi<fc.length;xi++){ const c0=Math.floor(fc[xi]), dc=fc[xi]-c0; if(c0<-1||c0>=N) continue;
-        let n=0; for(let a=0;a<2;a++) for(let b=0;b<2;b++){const rr=r0+a, cc=c0+b, w=(a?dr:1-dr)*(b?dc:1-dc); if(rr<0||cc<0||rr>=this.nr||cc>=N||w<=0) continue; const q=rr*N+cc; if(Number.isNaN(this.g[0][q])) continue; idx[n]=q; wt[n++]=w}
-        let W=0; for(let i=0;i<n;i++) W+=wt[i]; if(W<=0.15) continue;
-        hit.length=0; for(let j=0;j<R.length;j++){let v=0; for(let i=0;i<n;i++) v+=wt[i]*this.g[j][idx[i]]; v/=W; const th=R[j].th; if(v<th[0]) continue; let l=0; while(l<th.length-1&&v>=th[l+1]) l++; hit.push(j); lvl[j]=l}
-        if(!hit.length) continue;
-        const j=hit[((xi+yi)>>sh)%hit.length], k=this.rgb[j], al=Math.min(240,135+38*lvl[j]);
-        for(let dy=0;dy<st;dy++) for(let dx=0;dx<st;dx++){const X=xi*st+dx,Y=yi*st+dy; if(X>=sz.x||Y>=sz.y) continue; const o=(Y*sz.x+X)*4; im.data[o]=k[0];im.data[o+1]=k[1];im.data[o+2]=k[2];im.data[o+3]=al}}}
-    ox.putImageData(im,0,0);
-    const ctx=c.getContext('2d'); ctx.save();
-    if(states){ctx.beginPath(); states.features.forEach(f=>{const P=f.geometry.type==='MultiPolygon'?f.geometry.coordinates:[f.geometry.coordinates]; P.forEach(p=>p.forEach(ring=>ring.forEach(([lo,la],i)=>{const q=m.latLngToContainerPoint([la,lo]); i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y)})))}); ctx.clip('evenodd')}
-    ctx.drawImage(off,0,0); ctx.restore();}
+  _draw(){const m=this._m, n=this.R.length, C=this.rgb, near=m.getZoom()>=5.5, W=near?22:m.getSize().x<600?5:9, hit=new Int32Array(n), cv=new Float64Array(n); this._c.style.opacity=near?.45:1;
+    const al=v=>Math.min(240,135+38*Math.max(0,v));
+    paintFields(m,this._c,this.F,(V,G,x,y,o,d)=>{ let h=0,top=-1; for(let j=0;j<n;j++){cv[j]=V[j]>-.5?cover(V[j],G[j]):0; if(cv[j]>=.5) hit[h++]=j; if(cv[j]>0&&(top<0||cv[j]>cv[top])) top=j}
+      if(top<0) return; if(h<2){const j=h?hit[0]:top,k=C[j]; d[o]=k[0];d[o+1]=k[1];d[o+2]=k[2];d[o+3]=al(V[j])*cv[j]; return}
+      const p=(x+y)*.7071/W, f=p-Math.floor(p), j=hit[Math.floor(p)%h], i=hit[(Math.floor(p)+h-1)%h], t=Math.min(1,f*W), a=C[i], b=C[j], k=cv[top];      // stripes where risks overlap, with soft edges
+      d[o]=a[0]*(1-t)+b[0]*t; d[o+1]=a[1]*(1-t)+b[1]*t; d[o+2]=a[2]*(1-t)+b[2]*t; d[o+3]=(al(V[i])*(1-t)+al(V[j])*t)*k}) }
 });
 const pct=v=>(v<10&&v%1?v.toFixed(1):Math.round(v))+'%';
 function showTop(di,title){
@@ -610,9 +621,9 @@ const GUSTC=[[20,'#c6dbef'],[30,'#9ecae1'],[40,'#6baed6'],[50,'#fd8d3c'],[58,'#e
 const ROTC=[[25,'#fee391'],[50,'#fec44f'],[75,'#fe9929'],[100,'#ec7014'],[150,'#cc4c02'],[200,'#8c2d04']];
 const HAILC=[[0.5,'#c7e9c0'],[1,'#74c476'],[1.5,'#31a354'],[2,'#006d2c'],[3,'#00441b']];
 const PTC={1:['#2ca25f','Rain'],2:['#3182bd','Snow'],3:['#dd3497','Freezing rain / sleet']};
-const binCol=(tab)=>v=>{let c=null; for(const [t,col] of tab) if(v>=t) c=col; return c};
+const binCol=tab=>Object.assign(v=>{let c=null; for(const [t,col] of tab) if(v>=t) c=col; return c},{bins:tab});
 const HF={radar:['Simulated radar',v=>v,binCol(RADC),v=>`${Math.round(v)} dBZ`,()=>legend(RADC.map(([t,c],i)=>[c,i<RADC.length-1?`${t}–${RADC[i+1][0]} dBZ`:`${t}+ dBZ`]),'Radar (dBZ)')],
- temp:['Temperature',v=>v-60,v=>tColor(v),v=>`${Math.round(v)}°F`,()=>legend(TCOL.map(([t,c],i)=>[c,i===0?'Below 0°F':i===TCOL.length-1?'100°F and up':`${t}s°F`]),'Temperature')],
+ temp:['Temperature',v=>v-60,tColor,v=>`${Math.round(v)}°F`,()=>legend(TCOL.map(([t,c],i)=>[c,i===0?'Below 0°F':i===TCOL.length-1?'100°F and up':`${t}s°F`]),'Temperature')],
  gust:['Wind gusts',v=>v,binCol(GUSTC),v=>`${Math.round(v)} mph`,()=>legend(GUSTC.map(([t,c],i)=>[c,i<GUSTC.length-1?`${t}–${GUSTC[i+1][0]} mph`:`${t}+ mph`]),'Wind gusts')],
  rot:['Storm rotation (tornado signal)',v=>v,binCol(ROTC),v=>`${Math.round(v)} m²/s²`,()=>legend(ROTC.map(([t,c],i)=>[c,i===0?'Weak':i<3?'Moderate':i<5?'Strong':'Intense']),'Storm rotation')],
  hail:['Hail size',v=>v/50,binCol(HAILC),v=>`${v.toFixed(1)}" hail`,()=>legend(HAILC.map(([t,c],i)=>[c,i<HAILC.length-1?`${t}–${HAILC[i+1][0]}"`:`${t}" or larger`]),'Largest hail')],
@@ -622,7 +633,7 @@ let hrTimer=null;
 function showHourly(){
   const f=$('hf').value, i=+$('hh').value, [name,conv,col,tip,leg]=HF[f];
   const raw=Array.from(b64(HR.layers[f][i])).map(conv);
-  clear(); clearGrid(); gridLayer=new SmoothLayer(raw,f==='ptype'?(v=>{const k=Math.round(v); return k?PTC[k]?.[0]:null}):col).addTo(map);
+  clear(); clearGrid(); gridLayer=new SmoothLayer(raw,f==='ptype'?{cats:PTC}:col).addTo(map);
   hoverFn=k=>{const t=tip(raw[k]); return t?`${t}<br><span style="color:var(--muted)">${esc(CNAMES[k]||'')}</span>`:''};
   $('leg').innerHTML=leg().replace('<b>',`<b>${hrFmt(HR.times[i])} · `);
   $('src').textContent=f.startsWith('nhc')?'Source: National Hurricane Center wind speed probabilities for the active storm (live), 6-hour periods.':`Source: HRRR model run of ${hrFmt(HR.run)}. Direct model forecast, updated every hour (not a tested probability).`;
