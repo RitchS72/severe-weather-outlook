@@ -32,6 +32,7 @@ if [ -n "$HRRR_D" ]; then
   PREV=$(python3 -c "import datetime as dt; t=dt.datetime.strptime('$HRRR_D $HRRR_C','%Y-%m-%d %H')-dt.timedelta(hours=6); print(t.strftime('%Y-%m-%d %H'))")
   OMP_NUM_THREADS=2 python3 predict_hrrr.py $PREV "$HRRR_D" "$HRRR_C" || python3 predict_hrrr.py
 else python3 predict_hrrr.py; fi
+timeout 300 python3 violent.py || rm -f violent.npz     # experimental EF3+ odds for today
 python3 track.py after || true                   # save this morning's forecasts once a day
 python3 nhc_live.py || true
 timeout 300 python3 tc_models.py || rm -f tcm.json    # hurricane model tracks, only for storms in range

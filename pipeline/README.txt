@@ -21,3 +21,7 @@ to state/ as trk_DATE.json and obs_2026.json, so grid/track.py learns from a ful
 Update 2026-12-15 (Tropics tab): grid/tc_models.py reads NHC's public guidance files (ftp.nhc.noaa.gov/atcf/aid_public) and CurrentStorms.json for
 every active Atlantic and eastern/central Pacific system: position, winds, pressure, movement, and the NHC, HAFS-A/B, HWRF, HMON, GFS, Google DeepMind
 and consensus tracks. They are shown as given and are not mixed into the map's odds. Tested on the 2026 season's files.
+Update 2026-12-16 (violent tornadoes): grid/violent.py + violent.json give today's EF3+ odds = tornado odds x chance that a tornado in today's
+HRRR environment turns violent (learned from ERA5 and SPC records 1979-2020, square correction from 2021-2025). Checked on all 243 days of Jan-Aug 2026:
+ranking 99.8 vs 87.2 for the GEFS EF3+ layer it replaces for today; 38 EF3+ squares expected and 38 happened; blank on most days without EF1+ tornadoes.
+hourly.py also writes sea-level pressure and 250 mb wind for the simulated radar.

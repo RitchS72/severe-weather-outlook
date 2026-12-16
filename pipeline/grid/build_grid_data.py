@@ -142,12 +142,17 @@ if EN is not None:
         for k,(a,b) in seas.items():
             if k in ('JJA','SON') and a<=dt.date(run.year,11,30) and b>=run:
                 for hz,base in (('hurricane',clim_p1(9,rng(a,b))),('named_storm',clim_ts1(rng(a,b)))): L[k][hz]=encp(1-(1-base)**f); S[k][hz]='enso'
+# today's EF3+ odds from the experimental violent-tornado model (tested on every day of Jan-Aug 2026); finer steps than the other layers: percent*20
+fine={}
+if os.path.exists(GD+'violent.npz'):
+    V=np.load(GD+'violent.npz',allow_pickle=True)
+    if str(V['run'])==str(days[0]): L['day0']['ef3plus']=b64(np.clip(np.round(V['p']*2000),0,255)); S['day0']['ef3plus']='violent'; fine={'day0':['ef3plus']}
 normal_day0={n:encp(C[h,doy(days[0])]) for h,n in enumerate(HZ)}
 normal_day0['named_storm']=encp(CTS[doy(days[0])])
 for h,n in enumerate(XN): normal_day0[n]=encp(CXE[h,doy(days[0])])
 import os as _os
 score=json.load(open('/home/claude/grid/score_log_summary.json')) if _os.path.exists('/home/claude/grid/score_log_summary.json') else {}
-out={'normal_day0':normal_day0,'score':score,'cells':base64.b64encode(G.CELLS.astype(np.uint16).tobytes()).decode(),'ncol':int(G.M5.shape[1]),'lat0':50.0,'lon0':-125.0,'step':0.5,
+out={'fine':fine,'normal_day0':normal_day0,'score':score,'cells':base64.b64encode(G.CELLS.astype(np.uint16).tobytes()).decode(),'ncol':int(G.M5.shape[1]),'lat0':50.0,'lon0':-125.0,'step':0.5,
      'days':[str(d) for d in days],'win':{k:[str(a),str(b)] for k,(a,b) in win.items()},'months':months,'seasons':seasons,'enso_seasons':enso_seasons,'enso_note':enso_note,'nhc_active':nhc_active,'tc':json.load(open(GD+'tcm.json')) if os.path.exists(GD+'tcm.json') else [],'layers':L,'src':S,'run':str(run),'hrrr':(str(pred['hrrr']) if pred is not None and 'hrrr' in pred.files else ''),'built':dt.datetime.utcnow().strftime('%Y-%m-%dT%H:%MZ'),'names':[n.replace(' County, LA',' Parish, LA') for n in json.load(open('/home/claude/grid/cell_names.json'))]}
 json.dump(out,open(out_path,'w'),separators=(',',':'))
 print('layers',len(L),'bytes',os.path.getsize(out_path))

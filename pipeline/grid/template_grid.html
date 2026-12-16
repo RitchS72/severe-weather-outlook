@@ -377,10 +377,11 @@ function drawGrid(vals,colorOf,tip){
   hoverFn=i=>{const t=tip(vals[i]); return t?`${t}<br><span style="color:var(--muted)">${esc(CNAMES[i]||'')}</span>`:''};
 }
 function decode(s,kind){const u=b64(s); return Array.from(u,x=>kind==='t'?x-60:kind==='n'?x/20:x/2)}  // t: degF, n: days, p: percent
+const isFine=(lay,k)=>!!GR.fine?.[lay]?.includes(k), FINE_T=[0.3,0.5,1,2,3,5], dayVals=(lay,k)=>decode(GR.layers[lay][k],isFine(lay,k)?'n':'p');      // EF3+ odds are small, so they are kept in finer steps
 function binsLegend(th,cols,unit,title){const items=th.map((t,i)=>[cols[i],i<th.length-1?`${t}–${th[i+1]}${unit}`:`${t}${unit} or more`]); return legend(items,title)}
 function showGrid(key,layerName,kind,title){
   const L0=GR.layers[layerName]; if(!L0){status('Not available.'); return}
-  const [k,name,hex]=HN[key]; const vals=decode(L0[key],kind==='t'?'t':kind==='n'?'n':'p'); const src=GR.src?.[layerName]?.[key];
+  const [k,name,hex]=HN[key]; const fine=isFine(layerName,key), vals=decode(L0[key],kind==='t'?'t':kind==='n'||fine?'n':'p'); const src=GR.src?.[layerName]?.[key];
   if(src==='nhc') title=title.replace(/^Chance[^,]*/,key==='hurricane'?'Chance of hurricane-force winds':'Chance of tropical-storm-force winds');
   if(kind==='t'){
     drawGrid(vals,tColor,v=>`${Math.round(v)}°F`);
@@ -390,10 +391,10 @@ function showGrid(key,layerName,kind,title){
     drawGrid(vals,col,v=>`${v<0.05?'Under 0.1':v.toFixed(1)} days in an average month`);
     $('leg').innerHTML=binsLegend(NORM_T,cols,' days',title);
   } else {
-    const th=kind==='day'?DAILY_T[key]:WIN_T; const cols=ramp(hex,th.length); const col=v=>{let c=null; th.forEach((t,i)=>{if(v>=t) c=cols[i]}); return c}; col.bins=th.map((t,i)=>[t,cols[i]]);
+    const th=fine?FINE_T:kind==='day'?DAILY_T[key]:WIN_T; const cols=ramp(hex,th.length); const col=v=>{let c=null; th.forEach((t,i)=>{if(v>=t) c=cols[i]}); return c}; col.bins=th.map((t,i)=>[t,cols[i]]);
     const nhcTxt=src==='nhc'?(key==='hurricane'?' chance of hurricane-force winds (NHC)':' chance of tropical-storm-force winds (NHC)'):'% chance within 25 miles';
-    drawGrid(vals,col,v=>`${v<1?'Under 1':Math.round(v)}${src==='nhc'?'%'+nhcTxt:nhcTxt}`);
-    $('leg').innerHTML=binsLegend(th,cols,'%',title);
+    drawGrid(vals,col,v=>fine?`${v<.1?'Under 0.1':v.toFixed(1)}% chance of an EF3+ tornado within 25 miles`:`${v<1?'Under 1':Math.round(v)}${src==='nhc'?'%'+nhcTxt:nhcTxt}`);
+    $('leg').innerHTML=binsLegend(th,cols,'%',title)+(fine?'<p class="note"><b>Experimental.</b> EF3+ tornadoes are rare, so even 1% is a serious signal. A typical day is 0%. It shows where conditions could support a violent tornado, not where one will hit. Follow SPC and the NWS for tornado watches and warnings.</p>':'');
   }
   const runTxt=GR.run?` (model run ${fmtD(GR.run)})`:'';
   const hrTxt=GR.hrrr?(()=>{const [d,c]=GR.hrrr.split(' '); const [y,m,dd]=d.split('-').map(Number); const t=new Date(Date.UTC(y,m-1,dd,parseInt(c))); return ` (run of ${t.toLocaleString(undefined,{weekday:'short',hour:'numeric'})})`})():runTxt;
@@ -471,8 +472,8 @@ async function showSurge(v){
 const FAM={torn_ef2plus:'torn',ef3plus:'torn',hail_2in:'hail',wind_65kt:'wind',blizzard_days:'snow_days',ice_days:'frzr',hurricane:'named_storm'};
 const RISKCOL={torn:'#d7191c',hail:'#1a9641',wind:'#2b83ba',snow_days:'#7b4fc9',frzr:'#dd3497',named_storm:'#e6700d'};
 function topRisks(di,max){
-  const out=[]; for(const [k,name,hex] of HAZ){ if(!hex||k==='snow_any') continue; const src=GR.src?.['day'+di]?.[k]; if(!src||/^normal/.test(src)) continue;
-    const v=decode(GR.layers['day'+di][k],'p'), th=DAILY_T[k]; let m=0; for(const x of v) if(x>m) m=x; if(m<th[0]) continue;
+  const out=[]; for(const [k,name,hex] of HAZ){ if(!hex||k==='snow_any'||k==='ef3plus') continue; const src=GR.src?.['day'+di]?.[k]; if(!src||/^normal/.test(src)) continue;
+    const v=dayVals('day'+di,k), th=DAILY_T[k]; let m=0; for(const x of v) if(x>m) m=x; if(m<th[0]) continue;
     let l=0; while(l<th.length-1&&m>=th[l+1]) l++; const s=l+1+(l<th.length-1?(m-th[l])/(th[l+1]-th[l]):0);
     out.push({k,name,hex:RISKCOL[FAM[k]||k]||hex,v,th,m,s}); }
   out.sort((a,b)=>b.s-a.s); const seen=new Set(); return out.filter(r=>{const f=FAM[r.k]||r.k; if(seen.has(f)) return false; seen.add(f); return true}).slice(0,max);
@@ -485,7 +486,7 @@ function meDay(){ const o=(TAB==='daily'||TAB==='threats'&&$('tv')?.value!=='rad
 function meCell(){ let b=null,bd=.75; CLL.forEach(([la,lo],i)=>{const d=Math.hypot(la-meAt[0],(lo-meAt[1])*Math.cos(la*Math.PI/180)); if(d<bd){bd=d;b=i}}); return b }
 function meHtml(){
   const i=meCell(), W=wwaAt(meAt[0],meAt[1]).map(wwaLine).join('<br>'); if(i==null) return '<b>You are here</b><br>This map covers the lower 48 states only.';
-  const d=meDay(), rows=HAZ.filter(h=>h[2]&&DAILY_T[h[0]]).map(([k,n])=>{const L0=GR.layers['day'+d]?.[k]; return L0?[k,n,decode(L0,'p')[i]]:null}).filter(r=>r&&(['torn','hail','wind'].includes(r[0])||r[2]>=DAILY_T[r[0]][0]));
+  const d=meDay(), rows=HAZ.filter(h=>h[2]&&DAILY_T[h[0]]).map(([k,n])=>{const L0=GR.layers['day'+d]?.[k]; return L0?[k,n,dayVals('day'+d,k)[i]]:null}).filter(r=>r&&(['torn','hail','wind'].includes(r[0])||r[2]>=(isFine('day'+d,r[0])?FINE_T:DAILY_T[r[0]])[0]));
   return `<div class="mepop"><b>You are in ${esc(CNAMES[i]||'this area')}</b>${W?'<br>'+W:''}${wwaOn&&wwaBad?"<br>Couldn't check for watches and warnings here.":''}<br><small>${esc(fmtD(GR.days[d]))}, chance within 25 miles</small>${rows.map(([k,n,v])=>`<br><span style="color:${RISKCOL[FAM[k]||k]||HN[k][2]}">■</span> ${esc(n)} <b>${v<1?'under 1%':pct(v)}</b>`).join('')}</div>`;
 }
 function meUpdate(){ if(mePop&&mePop.isOpen()) mePop.setContent(meHtml()) }
