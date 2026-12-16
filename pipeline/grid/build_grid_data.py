@@ -147,7 +147,7 @@ fine={}
 if os.path.exists(GD+'violent.npz'):
     V=np.load(GD+'violent.npz',allow_pickle=True)
     if str(V['run'])==str(days[0]): L['day0']['ef3plus']=b64(np.clip(np.round(V['p']*2000),0,255)); S['day0']['ef3plus']='violent'; fine={'day0':['ef3plus']}
-        if 'p2' in V.files: L['day0']['torn_ef2plus']=encp(V['p2']); S['day0']['torn_ef2plus']='violent'
+    if str(V['run'])==str(days[0]) and 'p2' in V.files: L['day0']['torn_ef2plus']=encp(V['p2']); S['day0']['torn_ef2plus']='violent'
 # heavy snow, any snow and freezing rain for today and tomorrow, blended with NOAA's National Blend of Models (tested on Jan-Apr 2026)
 if os.path.exists(GD+'winter_blend.npz'):
     V=np.load(GD+'winter_blend.npz',allow_pickle=True)
