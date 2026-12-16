@@ -24,7 +24,7 @@ HRRR_D=$(python3 -c "import json,os; print(json.load(open('state.json')).get('hr
 HRRR_C=$(python3 -c "import json,os; s=json.load(open('state.json')) if os.path.exists('state.json') else {}; print((s.get('hrrr','')+' ').split(' ')[1])")
 NH=$(echo "$NEW" | awk '/^HRRR/{print $2" "$3}')
 if [ -n "$NH" ]; then HRRR_D=${NH% *}; HRRR_C=${NH#* }; fi
-if [ -n "$GEFS" ] || [ ! -f pred_gefs.npz ]; then
+if [ -n "$GEFS" ] || [ ! -f pred_gefs.npz ] || [ ! -f pred_extra.npz ] || [ ! -f pred_trop.npz ]; then     # snow, freezing rain, EF3+ and tropical odds must be kept with the rest
   OMP_NUM_THREADS=2 python3 predict_gefs.py $GEFS
 fi
 timeout 600 python3 track.py before || true      # score finished days, relearn weekly, fetch the trial models when needed
