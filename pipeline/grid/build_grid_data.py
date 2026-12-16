@@ -147,6 +147,13 @@ fine={}
 if os.path.exists(GD+'violent.npz'):
     V=np.load(GD+'violent.npz',allow_pickle=True)
     if str(V['run'])==str(days[0]): L['day0']['ef3plus']=b64(np.clip(np.round(V['p']*2000),0,255)); S['day0']['ef3plus']='violent'; fine={'day0':['ef3plus']}
+        if 'p2' in V.files: L['day0']['torn_ef2plus']=encp(V['p2']); S['day0']['torn_ef2plus']='violent'
+# heavy snow, any snow and freezing rain for today and tomorrow, blended with NOAA's National Blend of Models (tested on Jan-Apr 2026)
+if os.path.exists(GD+'winter_blend.npz'):
+    V=np.load(GD+'winter_blend.npz',allow_pickle=True)
+    if str(V['run'])==str(days[0]):
+        for f in V.files:
+            if f!='run': k,n=f.split('|'); L[k][n]=encp(V[f]); S[k][n]='nbm'
 normal_day0={n:encp(C[h,doy(days[0])]) for h,n in enumerate(HZ)}
 normal_day0['named_storm']=encp(CTS[doy(days[0])])
 for h,n in enumerate(XN): normal_day0[n]=encp(CXE[h,doy(days[0])])

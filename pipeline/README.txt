@@ -25,3 +25,7 @@ Update 2026-12-16 (violent tornadoes): grid/violent.py + violent.json give today
 HRRR environment turns violent (learned from ERA5 and SPC records 1979-2020, square correction from 2021-2025). Checked on all 243 days of Jan-Aug 2026:
 ranking 99.8 vs 87.2 for the GEFS EF3+ layer it replaces for today; 38 EF3+ squares expected and 38 happened; blank on most days without EF1+ tornadoes.
 hourly.py also writes sea-level pressure and 250 mb wind for the simulated radar.
+Update 2026-12-16 (all storm types study): tested on 2026 days the models had not seen, and only the winners went on the map.
+ - EF2+ today: violent.py (ef2 in violent.json). Ranking 99.0 vs 89.1 before; same season's top 1000 squares hold 26% of EF2+ squares vs 16%.
+ - Heavy snow, any snow, freezing rain, today and tomorrow: winter_nbm.py blends the map with the National Blend of Models (07Z run).
+ - Tested and NOT changed (no reliable gain): 2"+ hail, 65 kt+ wind, ice storms, blizzards. Retest when more winters are available.
