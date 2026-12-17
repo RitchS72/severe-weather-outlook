@@ -96,6 +96,47 @@ def amt(d):
     for r in R:
         for L,q,v in r: o[L,q]=v
     return dict(a=o.astype(np.float16))
+RP=('10% level','25% level','50% level','75% level','90% level','95% level','99% level'); RT=('prob >25.4:','prob >50.8:','prob >76.2:')
+HM=None
+def hmap(h):
+    global HM
+    la,lo=eccodes.codes_get_array(h,'latitudes'),(eccodes.codes_get_array(h,'longitudes')+180)%360-180; r=np.round((50-la)/.5).astype(int); c=np.round((lo+125)/.5).astype(int)
+    ok=(r>=0)&(r<G.M5.shape[0])&(c>=0)&(c<G.M5.shape[1]); ix=-np.ones(G.M5.size,int); ix[G.CELLS]=np.arange(G.NC); HM=np.full(la.shape,-1); HM[ok]=ix[r[ok]*G.M5.shape[1]+c[ok]]
+def two(M,x):
+    w=(M>=0)&(x<5000); m=np.bincount(M[w],x[w],minlength=G.NC)/np.maximum(np.bincount(M[w],minlength=G.NC),1); o=np.zeros(G.NC); np.maximum.at(o,M[w],x[w]); return m,o
+def rain(d):
+    """24 h rain from 12Z: National Blend 06Z percentiles (average and highest point per square, mm) and odds of 1, 2, 3 in, days 0-6; HRRR 12Z run: total, highest point, heaviest hour"""
+    B='https://noaa-nbm-grib2-pds.s3.amazonaws.com'; K=RP+RT; o=np.full((7,len(K),2,G.NC),np.nan,np.float32)
+    def job(L):
+        f=30+24*L; u=f'{B}/blend.{d:%Y%m%d}/06/qmd/blend.t06z.qmd.f{f:03d}.co.grib2'; t=g.get(u+'.idx')
+        if t is None: return
+        I=[l.split(':') for l in t.decode().strip().split('\n')]
+        for j,p in enumerate(I):
+            if p[3]=='APCP' and p[4]=='surface' and p[5].startswith(f'{f-24}-{f} hour acc'):
+                q=':'.join(p[6:])
+                for k,n in enumerate(K):
+                    if q.startswith(n) and not np.isfinite(o[L,k]).all():
+                        x,h=val(u,int(p[1]),int(I[j+1][1])-1 if j+1<len(I) else None,True)
+                        if NM is None: nbm_map(h)
+                        eccodes.codes_release(h); o[L,k]=two(NM,x)
+    job(0)
+    with ThreadPoolExecutor(3) as ex: list(ex.map(job,range(1,7)))
+    h=np.full((4,G.NC),np.nan,np.float32)
+    def hr(f):
+        u=f'https://noaa-hrrr-bdp-pds.s3.amazonaws.com/hrrr.{d:%Y%m%d}/conus/hrrr.t12z.wrfsfcf{f:02d}.grib2'; t=g.get(u+'.idx'); r={}
+        if t is None: return r
+        I=[l.split(':') for l in t.decode().strip().split('\n')]
+        for j,p in enumerate(I):
+            if p[3]=='APCP' and (p[5].startswith(f'{f-1}-{f} hour') or f==24 and (p[5].startswith('0-24 hour') or p[5].startswith('0-1 day'))):
+                x,e=val(u,int(p[1]),int(I[j+1][1])-1 if j+1<len(I) else None,True)
+                if HM is None: hmap(e)
+                eccodes.codes_release(e); r['t' if p[5][:2]=='0-' and f>1 else 'h']=x.astype(np.float32)
+        return r
+    R=[hr(24)]
+    with ThreadPoolExecutor(3) as ex: R+=list(ex.map(hr,range(1,24)))
+    H=[r['h'] for r in R if 'h' in r]
+    if len(H)==24 and 't' in R[0]: h[0],h[1]=two(HM,R[0]['t']); h[2],h[3]=two(HM,np.max(H,0))
+    return dict(a=o.astype(np.float16),h=h.astype(np.float16))
 if __name__=='__main__':
     mode,a,n,st,O=sys.argv[1],dt.date.fromisoformat(sys.argv[2]),int(sys.argv[3]),int(sys.argv[4]),sys.argv[5]; os.makedirs(O,exist_ok=True)
     for i in range(n):
