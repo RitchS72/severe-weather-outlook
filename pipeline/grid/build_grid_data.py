@@ -237,5 +237,6 @@ _a='/home/claude/grid/analog.json'      # analog years: history of the past year
 if os.path.exists(_a):
     _j=json.load(open(_a))
     if any(k.endswith(str(_j['year'])) for k,_ in months): out['analog']=_j
+if os.path.exists('/home/claude/grid/hurr_analog.json'): out['hanalog']=json.load(open('/home/claude/grid/hurr_analog.json'))
 json.dump(out,open(out_path,'w'),separators=(',',':'))
 print('layers',len(L),'bytes',os.path.getsize(out_path))

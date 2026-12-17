@@ -48,8 +48,11 @@ Update 2026-12-17 (rain): grid/rain_amount.py gives expected inches (rain_in), c
  Learned from 503 forecasts, Nov 2022-Dec 2026, against Stage IV rain (Iowa State archive) and NCEI flash flood reports (through Aug 2026); years left out for testing.
  Beat the National Blend's rain and WPC's Excessive Rainfall Outlook on every day tested. Flash flood odds above 15% are damped from day 3 on.
  "Seasonal" is now "Looking Ahead": the next 12 months one at a time (GR.ahead). Seasons DJF/MAM/JJA/SON are no longer sent to the page.
-Update 2026-12-17 (analog years): Looking Ahead has Show: Outlook / Analog years. grid/analog.json holds, for 2027, the 10 past falls closest to fall 2026
- (El Nino x2, PDO x1, Atlantic x1, QBO x0.5) and what the next year's months did against the ~35 years around each, smoothed about 200 miles.
- Tested 1966-2025 with the target and its analogs left out of the averages: correlation 0.22 at best (Jan-Feb wind); most 0.06-0.15; about none for winter temperature, summer tornadoes, December.
- Labels: some = r>=.13, beats shuffled years 95%, error down >.5%; slight = r>=.07, 95%, error not worse; otherwise none. It is history and does not feed any forecast.
- Refresh every December with study/analog_years.py. Rain uses NBM's 00Z run until the 06Z run is complete (about 13:45Z).
+Update 2026-12-17 (analog years, corrected the same day): Looking Ahead has Show: Outlook / Analog years.
+ STORM, RAIN, TEMPERATURE maps: grid/analog.json, for 2027: the 10 past falls closest to fall 2026 (El Nino x2, PDO x1, Atlantic x1, QBO x0.5); following year's total against the usual, the usual being a
+ straight line through the 17 years either side. Strict test (analogs 8+ years away, year-to-year changes only, 1966-2025): no dependable edge for tornadoes, EF2+, hail or wind;
+ slight for spring and fall rain and highs, fall lows. A first version called wind and hail "some edge": that came from growth in storm reports (picking simply the nearest years scored higher still).
+ HURRICANES: hurr_analog.py runs every update. Fall match = El Nino only; from June = Mar-May El Nino + Atlantic; from August = Jun-Jul. Number = last-20-season mean x (1 + half the analog lean).
+ Run as live on 1970-2025, squared error against the 20-season mean: named storms -15% (fall) / -22% (spring); hurricanes -7% / -19%; major -4% / -8%; US hits +1% / -8% / -2% (summer). Storm paths by location: about no skill, shown as history.
+ Scores and storm history are in hurr_hist.json (add each finished season every December, and rebuild analog.json).
+ None of this feeds the forecasts. Rain uses NBM's 00Z run until the 06Z run is complete (about 13:45Z).

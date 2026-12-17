@@ -42,6 +42,7 @@ python3 track.py after || true                   # save this morning's forecasts
 python3 nhc_live.py || true
 timeout 300 python3 tc_models.py || rm -f tcm.json    # hurricane model tracks, only for storms in range
 python3 enso_live.py || true
+python3 hurr_analog.py || true
 python3 hourly.py || true
 RUNDATE=$(python3 -c "import numpy as np; print(np.load('pred.npz',allow_pickle=True)['run'])")
 python3 build_grid_data.py "$RUNDATE" grid_new.json      # a failure here stops the run, so an old map is never reported as new
