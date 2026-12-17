@@ -1,0 +1,52 @@
+name: Temperature, nor'easter and lake snow history (does not touch the live map)
+on:
+  push:
+    branches: [replay-2026]
+    paths: ['.github/workflows/ext.yml', 'replay/ext.py']
+permissions:
+  contents: read
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      chunks: ${{ steps.p.outputs.chunks }}
+    steps:
+      - id: p
+        run: |
+          python3 - >> "$GITHUB_OUTPUT" <<'P'
+          import datetime as d, json
+          o=[]
+          for y in range(2020,2027):
+              a,end=d.date(y,10,1),min(d.date(y+1,4,30),d.date(2026,12,6))
+              while a<=end: n=min(22,(end-a).days//2+1); o.append(f"nor {a} {n} 2"); a+=d.timedelta(2*n)
+          a=d.date(2024,6,1)
+          while a<=d.date(2026,11,20): o.append(f"temp {a} 38 3"); a+=d.timedelta(114)
+          print("chunks="+json.dumps(o))
+          P
+  pull:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 18
+      matrix:
+        days: ${{ fromJSON(needs.plan.outputs.chunks) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - env:
+          DAYS: ${{ matrix.days }}
+        run: |
+          sudo mkdir -p /home/claude && sudo chown -R "$USER" /home/claude
+          for d in gefs grid hurr hrrr ecmwf; do mkdir -p /home/claude/$d; cp pipeline/$d/* /home/claude/$d/; done
+          python -m pip install -q "scikit-learn==1.9.1" "numpy==2.5.3" scipy eccodes requests pyshp matplotlib
+          python -W ignore replay/ext.py $DAYS out
+          echo "name=ext-$(echo $DAYS | tr ' ' '_')" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.name }}
+          path: out
+          retention-days: 30

@@ -2,7 +2,7 @@ name: Replay 2026 (does not touch the live map)
 on:
   push:
     branches: [replay-2026]
-    paths: ['.github/workflows/replay.yml', 'replay/**']
+    paths: ['.github/workflows/replay.yml', 'replay/replay*.py']
 permissions:
   contents: read
 jobs:
