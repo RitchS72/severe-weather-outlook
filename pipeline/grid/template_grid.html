@@ -326,7 +326,7 @@ const hov=e=>{const W=wwaAt(e.latlng.lat,e.latlng.lng); if(!hoverFn&&!W.length){
   h.innerHTML=t; h.style.display='block'; const p=e.containerPoint, m=$('map').getBoundingClientRect(), q=h.offsetParent&&h.offsetParent!==document.body?h.offsetParent.getBoundingClientRect():{left:-scrollX,top:-scrollY}; h.style.left='0px'; h.style.left=(m.left-q.left+Math.max(4,Math.min(p.x+14,m.width-h.offsetWidth-6)))+'px'; h.style.top=(m.top-q.top+p.y+14)+'px'};
 map.on('mousemove',hov); map.on('click',hov);
 {const g=$('grab'),pn=$('panel'); g.onclick=()=>{const mn=pn.classList.toggle('min'); g.textContent=mn?'Show menu':'Hide menu'; g.setAttribute('aria-expanded',String(!mn))}; addEventListener('resize',()=>map.invalidateSize());}
-map.on('mouseout',()=>{$('hover').style.display='none'});
+map.on('mouseout',()=>{ if(!matchMedia('(hover:none)').matches) $('hover').style.display='none'});      // on phones a tap's card stays until the next tap
 const rend=L.canvas({padding:.2});
 // ---------- smooth shading ----------
 // Values become a "level" (0 = the first color starts, 1 = the second, and so on) and a smooth curve (cubic B-spline) is fitted through the map squares.
