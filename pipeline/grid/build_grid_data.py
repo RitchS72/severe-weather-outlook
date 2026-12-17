@@ -113,6 +113,21 @@ for n,key,nd in(('noreaster','nor',7),('lake_snow','lake',8)):
     for k,(a_,b_) in seas.items(): L[k][n]=encp(cq(rng(a_,b_))); S[k][n]='normal'
     for mi in range(12):
         md=rng(dt.date(2023,mi+1,1),dt.date(2023,mi+1,calendar.monthrange(2023,mi+1)[1])); L[f'n{mi}'][n]=encn(np.sum([CL2[n][d.timetuple().tm_yday-1] for d in md],0)); S[f'n{mi}'][n]='normal'
+# ---------- Expected snow in inches ----------
+SNN=np.load('/home/claude/grid/snow_norm.npz')['n'].astype(np.float32); encs=lambda v,k:b64(np.clip(np.round(np.nan_to_num(v)*k),0,255)); snow_rng={}      # days: inches*5, longer periods: inches*2
+SA=np.load('/home/claude/grid/snow_amount.npz',allow_pickle=True) if os.path.exists('/home/claude/grid/snow_amount.npz') else None
+if SA is not None and str(SA['run'])!=str(days[0]): SA=None
+if SA is not None:
+    for i in range(7):
+        q=SA['p'][i]
+        if np.isfinite(q).all(): L[f'day{i}']['snow_in']=encs(q[2],5); S[f'day{i}']['snow_in']='snow'; snow_rng[f'day{i}']=[encs(q[0],5),encs(q[4],5)]
+    if np.isfinite(SA['week']).all(): L['wk1']['snow_in']=encs(SA['week'],2); S['wk1']['snow_in']='snow'
+def snorm(dd): return np.sum([SNN[d.month-1]/calendar.monthrange(d.year,d.month)[1] for d in dd],0)
+for w,(a_,b_) in win.items():
+    if w!='wk1': L[w]['snow_in']=encs(snorm(rng(a_,b_)),2); S[w]['snow_in']='snow_norm'
+for a_,b_ in mons: k=a_.strftime('%b%Y'); L[k]['snow_in']=encs(snorm(rng(a_,b_)),2); S[k]['snow_in']='snow_norm'
+for k,(a_,b_) in seas.items(): L[k]['snow_in']=encs(snorm(rng(a_,b_)),2); S[k]['snow_in']='snow_norm'
+for mi in range(12): L[f'n{mi}']['snow_in']=encs(SNN[mi],2); S[f'n{mi}']['snow_in']='snow_norm'
 # ---------- Tropical storms, NHC live wind chances, El Nino / La Nina ----------
 GD='/home/claude/grid/'
 CTS=np.load(GD+'clim_ts_f16.npz')['clim'].astype(np.float32)
@@ -189,7 +204,7 @@ normal_day0['named_storm']=encp(CTS[doy(days[0])])
 for h,n in enumerate(XN): normal_day0[n]=encp(CXE[h,doy(days[0])])
 import os as _os
 score=json.load(open('/home/claude/grid/score_log_summary.json')) if _os.path.exists('/home/claude/grid/score_log_summary.json') else {}
-out={'fine':fine,'nor':nor_count,'normal_day0':normal_day0,'score':score,'cells':base64.b64encode(G.CELLS.astype(np.uint16).tobytes()).decode(),'ncol':int(G.M5.shape[1]),'lat0':50.0,'lon0':-125.0,'step':0.5,
+out={'snow':snow_rng,'fine':fine,'nor':nor_count,'normal_day0':normal_day0,'score':score,'cells':base64.b64encode(G.CELLS.astype(np.uint16).tobytes()).decode(),'ncol':int(G.M5.shape[1]),'lat0':50.0,'lon0':-125.0,'step':0.5,
      'days':[str(d) for d in days],'win':{k:[str(a),str(b)] for k,(a,b) in win.items()},'months':months,'seasons':seasons,'enso_seasons':enso_seasons,'enso_note':enso_note,'nhc_active':nhc_active,'tc':json.load(open(GD+'tcm.json')) if os.path.exists(GD+'tcm.json') else [],'layers':L,'src':S,'run':str(run),'hrrr':(str(pred['hrrr']) if pred is not None and 'hrrr' in pred.files else ''),'built':dt.datetime.utcnow().strftime('%Y-%m-%dT%H:%MZ'),'names':[n.replace(' County, LA',' Parish, LA') for n in json.load(open('/home/claude/grid/cell_names.json'))]}
 json.dump(out,open(out_path,'w'),separators=(',',':'))
 print('layers',len(L),'bytes',os.path.getsize(out_path))

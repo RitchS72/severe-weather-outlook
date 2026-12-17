@@ -40,3 +40,7 @@ Update 2026-12-17:
  - Tested and NOT used: Atlantic water temperature for next season's US hurricane odds (no gain over El Nino alone, 1880-2025).
  - Temperatures also checked against 1,313 airport stations (GHCN-Daily, Dec 2025-Nov 2026): tomorrow's high misses by 2.9 F (was 3.5) with no warm or cool lean.
    Lows use half of the local correction because that fit the airports best (3.4 F, was 4.0).
+Update 2026-12-17 (snow amounts): grid/snow_amount.py gives expected inches for days 0-6 with a 10-90% range, and a 7-day total. Map key snow_in.
+ Learned from 244 forecasts, Nov 2022-Apr 2026, against the NWS National Snowfall Analysis; better than the raw National Blend in every winter and on every day tested.
+ Uses the HRRR 12Z run when it is out (06Z before that). It tends to run low at the very heaviest spots. Months, seasons and Average Year use NOAA 1991-2020 station normals.
+ The Threats tab is now "Today's Threats", first after Storm Type.
