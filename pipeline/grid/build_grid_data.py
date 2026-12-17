@@ -64,10 +64,12 @@ for w,(a,b) in win.items():
         L[w]['tmax']=enct(c2f(PT2['tmax'][j:j+7].mean(0))); L[w]['tmin']=enct(c2f(PT2['tmin'][j:j+7].mean(0))); S[w]['tmax']=S[w]['tmin']=TSRC
     else:
         for v in('tmax','tmin'): L[w][v]=enct(c2f(tout(v,rng(a,b)))); S[w][v]='tout'
+SL_=dict(np.load('/home/claude/grid/severe_lead_out.npz')) if os.path.exists('/home/claude/grid/severe_lead_out.npz') else {}      # tested tornado, hail and wind leans by month
 months=[]
 for a,b in mons:
     k=a.strftime('%b%Y'); months.append([k,a.strftime('%B %Y')]); L[k]={}; S[k]={}
-    for h,n in enumerate(HZ): L[k][n]=encp(clim_p1(h,rng(a,b))); S[k][n]='normal'
+    for h,n in enumerate(HZ):
+        p_=clim_p1(h,rng(a,b)); on=f'{n}_{k}' in SL_; L[k][n]=encp(1-(1-p_)**SL_[f'{n}_{k}'] if on else p_); S[k][n]='lr_sv' if on else 'normal'
     for v in('tmax','tmin'): L[k][v]=enct(c2f(tout(v,rng(a,b)))); S[k][v]='tout'
 SL={'DJF':'Winter','MAM':'Spring','JJA':'Summer','SON':'Fall'}; seasons=[]
 for k,(a,b) in seas.items():
@@ -237,6 +239,6 @@ out={'rain':rain_rng,'snow':snow_rng,'fine':fine,'nor':nor_count,'normal_day0':n
      'days':[str(d) for d in days],'win':{k:[str(a),str(b)] for k,(a,b) in win.items()},'months':months[:4],'ahead':months,'enso_seasons':enso_seasons,'enso_note':enso_note,'nhc_active':nhc_active,'tc':json.load(open(GD+'tcm.json')) if os.path.exists(GD+'tcm.json') else [],'layers':L,'src':S,'run':str(run),'hrrr':(str(pred['hrrr']) if pred is not None and 'hrrr' in pred.files else ''),'built':dt.datetime.utcnow().strftime('%Y-%m-%dT%H:%MZ'),'names':[n.replace(' County, LA',' Parish, LA') for n in json.load(open('/home/claude/grid/cell_names.json'))]}
 _a='/home/claude/grid/analog.json'      # analog years, remade every update by analog_live.py
 if os.path.exists(_a): out['analog']=json.load(open(_a))
-out['lrr']={k:{t:b64(np.clip(np.round(lr(w,k)[0]*100),0,255)) for w,t in(('rain','rain_in'),('snow','snow_in')) if lr(w,k)[1]} for k,_ in months}      # outlook as % of the usual
+out['lrr']={k:{t:b64(np.clip(np.round(lr(w,k)[0]*100),0,255)) for w,t in(('rain','rain_in'),('snow','snow_in')) if lr(w,k)[1]}|{t:b64(np.clip(np.round(SL_[f'{t}_{k}']*100),0,255)) for t in HZ if f'{t}_{k}' in SL_} for k,_ in months}      # outlook as % of the usual
 json.dump(out,open(out_path,'w'),separators=(',',':'))
 print('layers',len(L),'bytes',os.path.getsize(out_path))

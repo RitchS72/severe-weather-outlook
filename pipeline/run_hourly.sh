@@ -44,6 +44,7 @@ timeout 300 python3 tc_models.py || rm -f tcm.json    # hurricane model tracks, 
 python3 enso_live.py || true
 python3 analog_live.py || true
 timeout 300 python3 long_range.py || rm -f long_range.npz     # monthly rain and snow outlook
+timeout 300 python3 severe_lead.py || rm -f severe_lead_out.npz     # tornado, hail and wind outlook months ahead
 python3 hourly.py || true
 RUNDATE=$(python3 -c "import numpy as np; print(np.load('pred.npz',allow_pickle=True)['run'])")
 python3 build_grid_data.py "$RUNDATE" grid_new.json      # a failure here stops the run, so an old map is never reported as new

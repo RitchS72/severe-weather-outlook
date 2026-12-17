@@ -66,3 +66,8 @@ Update 2026-12-17 (monthly rain and snow outlook): Monthly and Looking Ahead sho
  Not used because it did not help: NMME for snow or winter rain, a newer 10-20 year average, El Nino for Apr-Oct rain, anything for January snow or June, August, September rain.
  Heavy rain and flash flood odds move with the month's rain share (flash flood error -0.2%). Other storm types in these tabs are still long-term odds: nothing tested beats them a month or more ahead.
  Settings: longrange.npz.
+Update 2026-12-17 (tornado, hail and wind months ahead): severe_lead.py. Drivers = 13 ocean areas (NOAA ERSST v5) and 6 live pressure / jet stream patterns (CPC; WP is the North Pacific Oscillation aloft), last 3 complete months.
+ Tested by replaying 1990-2025 with only earlier years (54,510 region-months, 2-6 months ahead): squared error -0.5% overall; 35% of type-months beat the average at the 90% level (10% by luck). The 14 used: -1% to -3%, gains in every decade.
+ Used: tornadoes Feb Mar Jun Jul Oct; EF2+ Feb Mar Apr May Jul Oct; hail Oct; wind Feb Mar; up to 6 months ahead. Leans toward fewer storms were less reliable than leans toward more.
+ Knowing the month's jet stream, rain and Gulf temperature would cut error ~18%, so better seasonal model forecasts are the way to do better. NOAA's NMME forecasts of them, corrected, gave +0.7% 1-5 months ahead and +5-7% for the current month (2013 on); not used yet.
+ Not used: winter storm, blizzard and ice reports (no better than luck, 1996-2026); ground moisture (no gain over the oceans); NCEP reanalysis pressure/jet maps (same skill, but that file stopped in early 2026).
