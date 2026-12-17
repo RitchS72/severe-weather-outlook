@@ -16,8 +16,9 @@ jobs:
           python3 - >> "$GITHUB_OUTPUT" <<'P'
           import datetime as d, json
           o=[]
-          a=d.date(2024,6,1)
-          while a<=d.date(2026,11,20): o.append(f"nbt {a} 38 3"); a+=d.timedelta(114)
+          for y in range(2022,2026):
+              a,end=d.date(y,11,1),d.date(y+1,4,30)
+              while a<=end: n=min(20,(end-a).days//3+1); o.append(f"amt {a} {n} 3"); a+=d.timedelta(3*n)
           print("chunks="+json.dumps(o))
           P
   pull:
@@ -26,7 +27,7 @@ jobs:
     timeout-minutes: 120
     strategy:
       fail-fast: false
-      max-parallel: 6
+      max-parallel: 12
       matrix:
         days: ${{ fromJSON(needs.plan.outputs.chunks) }}
     steps:

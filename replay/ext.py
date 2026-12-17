@@ -75,6 +75,27 @@ def nor(d):
             s=[24*L+18,24*L+24,24*L+30,24*L+36]
             if all('a' in R.get((m,f),{}) and 't' in R[m,f] for f in s): a=np.stack([R[m,f]['a'] for f in s]); t=np.stack([R[m,f]['t'] for f in s]); D[i,L]=a.sum(0),(a*(t<273.65)).sum(0),t.mean(0)-273.15
     return dict(p=np.round((P-1000)*20).astype(np.float32).astype(np.int16) if np.isfinite(P).all() else P,u=U.astype(np.float16),v=W.astype(np.float16),d=D.astype(np.float16),**{k:v.astype(np.float16) for k,v in X8.items()})
+PCT=(10,25,50,75,90)
+def amt(d):
+    """snow amount in inches: National Blend percentiles for 24 h ending 12Z, days 0-6, average over each map square"""
+    B='https://noaa-nbm-grib2-pds.s3.amazonaws.com'; o=np.full((7,len(PCT),G.NC),np.nan,np.float32)
+    def job(a):
+        L,f=a; u=f'{B}/blend.{d:%Y%m%d}/07/core/blend.t07z.core.f{f:03d}.co.grib2'; t=g.get(u+'.idx'); r=[]
+        if t is None: return r
+        I=[l.split(':') for l in t.decode().strip().split('\n')]
+        for j,p in enumerate(I):
+            if p[3]=='ASNOW' and p[4]=='surface' and p[5].startswith(f'{f-24}-{f} hour acc@'):
+                for q,k in enumerate(PCT):
+                    if p[6].startswith(f'{k}% '):
+                        x,h=val(u,int(p[1]),int(I[j+1][1])-1 if j+1<len(I) else None,True)
+                        if NM is None: nbm_map(h)
+                        eccodes.codes_release(h); w=(NM>=0)&(x<90); r.append((L,q,np.bincount(NM[w],x[w],minlength=G.NC)/np.maximum(np.bincount(NM[w],minlength=G.NC),1)*39.37))
+        return r
+    J=[(L,29+24*L) for L in range(7)]; R=[job(J[0])]
+    with ThreadPoolExecutor(3) as ex: R+=list(ex.map(job,J[1:]))
+    for r in R:
+        for L,q,v in r: o[L,q]=v
+    return dict(a=o.astype(np.float16))
 if __name__=='__main__':
     mode,a,n,st,O=sys.argv[1],dt.date.fromisoformat(sys.argv[2]),int(sys.argv[3]),int(sys.argv[4]),sys.argv[5]; os.makedirs(O,exist_ok=True)
     for i in range(n):
