@@ -38,3 +38,5 @@ Update 2026-12-17:
  - Hurricanes: tc_models.py adds BLND = average of NHC, Google DeepMind (GDMI) and HCCA.
  - New types: noreaster and lake_snow from coast_lake.py (norfeat.py, lakefeat.py), once per GEFS run, October to April.
  - Tested and NOT used: Atlantic water temperature for next season's US hurricane odds (no gain over El Nino alone, 1880-2025).
+ - Temperatures also checked against 1,313 airport stations (GHCN-Daily, Dec 2025-Nov 2026): tomorrow's high misses by 2.9 F (was 3.5) with no warm or cool lean.
+   Lows use half of the local correction because that fit the airports best (3.4 F, was 4.0).
