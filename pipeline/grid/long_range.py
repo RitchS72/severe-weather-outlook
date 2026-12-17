@@ -38,7 +38,7 @@ def model(today,skip=0):      # newest NOAA seasonal model blend: (issue month, 
         Y=(CL-la[0])/(la[1]-la[0]); X=(CO-lo[0])/(lo[1]-lo[0]); i=np.floor(Y).astype(int); j=np.floor(X).astype(int); a,b=Y-i,X-j
         return t,A[:,i,j]*(1-a)*(1-b)+A[:,i+1,j]*a*(1-b)+A[:,i,j+1]*(1-a)*b+A[:,i+1,j+1]*a*b
 def one(t,x,last,M):      # month t: rain share, source, tested?, snow share, tested?
-    m=t%12; lag=t-last; l=min(max(lag,1),14)-1; N=M is not None and 1<=t-M[0]<len(M[1]) and np.isfinite(M[1][t-M[0]]).all() and 1e-9<np.abs(M[1][t-M[0]]).max()<1e-3
+    m=t%12; lag=t-last; l=min(max(lag,1),14)-1; N=M is not None and 0<=t-M[0]<len(M[1]) and np.isfinite(M[1][t-M[0]]).all() and 1e-9<np.abs(M[1][t-M[0]]).max()<1e-3
     en=lambda q:C[f'{q}{m}'][l].astype(np.float32)*(x-float(C[f'{q}x{m}'][l])); nm=lambda w:w*smooth(M[1][t-M[0]])*C['nm'][m]
     if m in RL and 1<=lag<=RL[m]: d,c,ok=.5*en('r'),'lr_en',1
     elif m in NL and N and t-M[0]<=NL[m]: d,c,ok=nm(.4),'lr_nm',1
@@ -52,10 +52,10 @@ def build(today,S=None,M=None,M0=None):
         M=model(today)
         try: M0=model(today,today.year*12+today.month-M[0]) if M else None
         except Exception: M0=None
-    for k in range(1,13):
+    for k in range(0,13):      # 0 = the month under way
         t=today.year*12+today.month-1+k; lab=dt.date(t//12,t%12+1,1).strftime('%b%Y'); r,c,ok,s,so=one(t,rd(last),last,M); out['rain_'+lab]=r; out['rsrc_'+lab]=c; out['w_rain_'+lab]=ok
         if s is not None: out['snow_'+lab]=s; out['w_snow_'+lab]=so
-        if k<12:
+        if 0<k<12:
             r,_,_,s,_=one(t,rd(last-1),last-1,M0 if M is None or M0 is None or M0[0]<M[0] else None); out['prev_rain_'+lab]=r
             if s is not None: out['prev_snow_'+lab]=s
     return rd(last),M and M[0],out

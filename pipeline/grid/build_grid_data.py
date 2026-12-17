@@ -6,7 +6,8 @@ C=(np.load('/home/claude/grid/clim.npy') if os.path.exists('/home/claude/grid/cl
 run=dt.date.fromisoformat(sys.argv[1]); out_path=sys.argv[2]
 pred=np.load('/home/claude/grid/pred.npz',allow_pickle=True) if os.path.exists('/home/claude/grid/pred.npz') else None
 def b64(a): return base64.b64encode(np.asarray(a,np.uint8).tobytes()).decode()
-def encp(p): return b64(np.clip(np.round(np.asarray(p)*200),0,255))       # percent*2
+RAW={}      # the odds behind each encoded layer, before rounding
+def encp(p): s=b64(np.clip(np.round(np.asarray(p)*200),0,255)); RAW[s]=np.asarray(p,np.float32); return s       # percent*2
 def enct(f): return b64(np.clip(np.round(np.asarray(f))+60,0,255))         # degF+60
 def encn(d): return b64(np.clip(np.round(np.asarray(d)*20),0,255))         # days*20
 c2f=lambda c: np.asarray(c)*9/5+32
@@ -268,9 +269,48 @@ for a,b in mons:
                 if en is None and an and an[2]: pv=g(an[2])
             if S[k].get(n)!='enso': move(k,n,p_,r,'lr_hu')
             keep(k,n,r,pv,0)
+# ---------- The rest of this month (Monthly tab): the week 1 and week 2 forecasts where they have an edge, this month's outlook for the days after ----------
+# 2026 test with only the first 3 days of forecasts: beat the usual for tornadoes by 0.7-3.7%, hail 2.4-10%, wind 2.6-9%, more as the month runs out
+_e=dt.date(days[0].year,days[0].month,calendar.monthrange(days[0].year,days[0].month)[1]); RD=rng(days[0],_e); nR=len(RD); k0=days[0].strftime('%b%Y'); MR='mrest'; L[MR]={}; S[MR]={}; LRR[MR]={}; LRW[MR]={}
+mk=lambda f:(LR[f].astype(np.float32) if f in LR else SL_[f].astype(np.float32) if f in SL_ else 1.)
+def daily(n):      # usual odds for each day of the year
+    return C[HZ.index(n)][1:] if n in HZ else CXE[XN.index(n)][1:] if n in XN else CTS[1:] if n=='named_storm' else HVC if n=='rain_heavy' else FFC if n=='flash' else CL2[n]
+def tilt(n):      # this month's outlook, odds against the usual
+    b={'torn':'torn','torn_ef2plus':'torn_ef2plus','ef3plus':'torn_ef2plus','hail':'hail','hail_2in':'hail','wind':'wind','wind_65kt':'wind'}.get(n)
+    if b: return mk(f'{b}_{k0}')
+    if n in('rain_heavy','flash'): return mk(f'rain_{k0}')
+    w={x[0]:x[1] for x in WP}.get(n)
+    if w: return mk(f'snow_{k0}')**w
+    return f_hu if n in('hurricane','named_storm') and EN is not None and 6<=run.month<=10 else 1.
+NOFC=('normal','normal_fc','norm_rain')
+haz=lambda p:-np.log1p(-np.clip(p,0,.995))
+def live(w,n,h):      # the forecast for a day or week as a running total of odds, or the usual moved by this month's outlook where the forecast has no edge
+    return h*np.nan_to_num(tilt(n),nan=1.) if S[w].get(n) in NOFC or n not in L[w] or (n=='ef3plus') else haz(RAW.get(L[w][n],dec(L[w][n])))
+for n in HZ+XN+['named_storm','noreaster','lake_snow','rain_heavy','flash']:
+    H=haz(np.stack([daily(n)[min(d.timetuple().tm_yday,366)-1] for d in RD])); u=H.sum(0); g=lambda a,b:H[a:b].sum(0); t=np.nan_to_num(tilt(n),nan=1.)
+    if nR<7: q=np.minimum(sum(live(f'day{i}',n,H[i]) for i in range(nR)),np.maximum(live('wk1',n,haz(np.stack([daily(n)[min((days[0]+dt.timedelta(i)).timetuple().tm_yday,366)-1] for i in range(7)])).sum(0)),live('day0',n,H[0])))      # never above the whole week
+    else:
+        q=live('wk1',n,g(0,7))
+        if nR>7:
+            full2=haz(np.stack([daily(n)[min((days[0]+dt.timedelta(i)).timetuple().tm_yday,366)-1] for i in range(7,14)])).sum(0); m2=min(nR,14); q=q+live('wk2',n,full2)*np.where(full2>0,g(7,m2)/np.maximum(full2,1e-9),(m2-7)/7)
+        if nR>14: q=q+g(14,nR)*t
+    L[MR][n]=encp(1-np.exp(-q)); S[MR][n]='lr_mr'; LRR[MR][n]=b64(np.clip(np.round(100*(q+1e-4)/(u+1e-4)),0,255)); LRW[MR][n]=1
+def amount(n,X,first7,norm,r,kk,dry=None):      # inches: the 7-day forecast, then the usual moved by this month's outlook
+    a=norm(RD[:7]); b=norm(RD[7:]) if nR>7 else 0*a
+    if X is not None and np.isfinite(X['week']).all():
+        wk=np.nan_to_num(X['week'])-(dry if dry is not None else 0)
+        if nR<7: s=first7(); wk=wk*np.where(s.sum(0)>0,s[:nR].sum(0)/np.maximum(s.sum(0),1e-6),nR/7)
+        v=np.maximum(wk,0)+b*r
+    else: v=(a+b)*r
+    L[MR][n]=encs(v,kk); S[MR][n]='lr_mr'; us=norm(RD); L.setdefault('mrestn',{})[n]=encs(us,kk); LRR[MR][n]=b64(np.clip(np.round(100*(v+.02)/(us+.02)),0,255)); LRW[MR][n]=1
+amount('rain_in',RA,lambda:np.stack([np.maximum(np.nan_to_num(RA['p'][i][1])-wet(i),0) for i in range(7)]),rnorm,np.nan_to_num(mk(f'rain_{k0}'),nan=1.),5,np.nan_to_num(SA['week'])/12 if SA is not None else None)
+amount('snow_in',SA,lambda:np.stack([np.nan_to_num(SA['p'][i][2]) for i in range(7)]),snorm,np.nan_to_num(mk(f'snow_{k0}'),nan=1.),2)
+for v in('tmax','tmin'):
+    f=[c2f(PT2[v][i]) for i in range(min(nR,14))] if pred is not None else [c2f(tout(v,[d])) for d in RD[:14]]
+    f+=[c2f(tout(v,[d])) for d in RD[14:]]; L[MR][v]=enct(np.mean(f,0)); S[MR][v]='mr_t'
 for k in('DJF','MAM','JJA','SON'): L.pop(k,None); S.pop(k,None)      # seasons are now shown month by month (Looking Ahead)
 out={'rain':rain_rng,'snow':snow_rng,'fine':fine,'nor':nor_count,'normal_day0':normal_day0,'score':score,'cells':base64.b64encode(G.CELLS.astype(np.uint16).tobytes()).decode(),'ncol':int(G.M5.shape[1]),'lat0':50.0,'lon0':-125.0,'step':0.5,
-     'days':[str(d) for d in days],'win':{k:[str(a),str(b)] for k,(a,b) in win.items()},'months':months[:4],'ahead':months,'enso_seasons':enso_seasons,'enso_note':enso_note,'nhc_active':nhc_active,'tc':json.load(open(GD+'tcm.json')) if os.path.exists(GD+'tcm.json') else [],'layers':L,'src':S,'run':str(run),'hrrr':(str(pred['hrrr']) if pred is not None and 'hrrr' in pred.files else ''),'built':dt.datetime.utcnow().strftime('%Y-%m-%dT%H:%MZ'),'names':[n.replace(' County, LA',' Parish, LA') for n in json.load(open('/home/claude/grid/cell_names.json'))]}
+     'days':[str(d) for d in days],'win':{k:[str(a),str(b)] for k,(a,b) in win.items()},'months':[[MR,days[0].strftime('Rest of %B %Y')]]+months[:4],'rest':[str(days[0]),str(_e)],'ahead':months,'enso_seasons':enso_seasons,'enso_note':enso_note,'nhc_active':nhc_active,'tc':json.load(open(GD+'tcm.json')) if os.path.exists(GD+'tcm.json') else [],'layers':L,'src':S,'run':str(run),'hrrr':(str(pred['hrrr']) if pred is not None and 'hrrr' in pred.files else ''),'built':dt.datetime.utcnow().strftime('%Y-%m-%dT%H:%MZ'),'names':[n.replace(' County, LA',' Parish, LA') for n in json.load(open('/home/claude/grid/cell_names.json'))]}
 _a='/home/claude/grid/analog.json'      # analog years, remade every update by analog_live.py
 if os.path.exists(_a): out['analog']=json.load(open(_a))
 out['lrr'],out['lrp'],out['lrw']=LRR,LRP,LRW      # each month's outlook as % of the usual, its change since a month ago (points + 100), and 1 where the lean is a tested one

@@ -80,3 +80,7 @@ Dec 17, 2026: an outlook for every month (Monthly and Looking Ahead)
 - Winter types follow the month's snow ratio: heavy snow ^1.2, blizzard ^1.4, any winter weather ^.9, ice, freezing rain and lake snow ^.5, nor'easters ^.35 (state storm days 1996-2026 against snowfall). These links are measured; the finished winter odds were not tested month by month.
 - Hurricanes and named storms, June to November: half El Nino / La Nina forecast, half analog years. From June to October the tested in-season El Nino adjustment is used instead for this season's months.
 - Off season (hurricanes Dec-May, snow Jun-Sep) stays at the average.
+
+Dec 17, 2026: the rest of this month (Monthly tab, first choice)
+- Today through the last day of the month, every type. Days 1-7 and week 2 come from the tested forecast layers where they have an edge; all other days are the usual moved by this month's outlook. Rain and snow inches: the 7-day totals, then the usual moved by this month's outlook.
+- Scored on 2026 storms (Jan-Nov, every start day, only the first 3 forecast days used because that is what was archived): better than the usual by 0.7% (22+ days left) to 3.7% (4-7 days left) for tornadoes, 2.4% to 10.1% for hail, 2.6% to 9.0% for wind. Winter types, rain, snow and tropical were not scored for the rest of the month as a whole; their pieces were tested on their own.

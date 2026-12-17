@@ -64,12 +64,12 @@ def tomap(v):
 def build(today,X=None):
     if X is None: O,T=oceans(today),patterns(); n=min(len(O),len(T)); X=np.concatenate([O[:n],T[:n]],1)
     last=len(X)-1; out={}; say={}
-    for a in range(1,13):
+    for a in range(0,13):      # 0 = the month under way
         t=(today.year-1950)*12+today.month-1+a; m=t%12; lab=f'{dt.date(1950+t//12,m+1,1):%b%Y}'
         for k in KS:
             for pre,XX in(('',X),('prev_',X[:-1])):
                 L=t-len(XX)+1
-                if L<1 or (pre and a==12): continue
+                if L<1 or (pre and a in(0,12)): continue
                 ok=m+1 in PASS[k] and L<=MAXL; w=.5 if ok else .1 if m==11 else .2; v,us=lean(XX,k,t//12,m,L); out[f'{pre}{k}_{lab}']=np.clip(np.exp(w*tomap(v)),.5,1.8).astype(np.float32)
                 if not pre: out[f'w_{k}_{lab}']=int(ok); say[f'{k} {lab}'+('*' if ok else '')]=[int(round(100*float(np.exp(w*q)))) for q in list(v)+[us]]
     return last,out,say
