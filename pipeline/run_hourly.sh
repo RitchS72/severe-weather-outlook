@@ -34,6 +34,7 @@ if [ -n "$HRRR_D" ]; then
 else python3 predict_hrrr.py; fi
 timeout 300 python3 violent.py || rm -f violent.npz     # experimental EF3+ odds for today
 timeout 500 python3 coast_lake.py || rm -f coast_lake.npz     # nor'easters and lake-effect snow, once per GEFS run
+timeout 400 python3 rain_amount.py || rm -f rain_amount.npz     # rain inches, heavy rain and flash flood odds
 timeout 300 python3 snow_amount.py || rm -f snow_amount.npz     # expected snow in inches
 timeout 300 python3 temp_blend.py || rm -f temp_blend.npz     # highs and lows blended with the National Blend of Models
 timeout 300 python3 winter_nbm.py || rm -f winter_blend.npz     # winter odds blended with the National Blend of Models

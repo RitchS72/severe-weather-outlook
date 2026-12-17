@@ -44,3 +44,7 @@ Update 2026-12-17 (snow amounts): grid/snow_amount.py gives expected inches for 
  Learned from 244 forecasts, Nov 2022-Apr 2026, against the NWS National Snowfall Analysis; better than the raw National Blend in every winter and on every day tested.
  Uses the HRRR 12Z run when it is out (06Z before that). It tends to run low at the very heaviest spots. Months, seasons and Average Year use NOAA 1991-2020 station normals.
  The Threats tab is now "Today's Threats", first after Storm Type.
+Update 2026-12-17 (rain): grid/rain_amount.py gives expected inches (rain_in), chance of 2 in+ in the area (rain_heavy) and flash flood odds (flash), days 0-6.
+ Learned from 503 forecasts, Nov 2022-Dec 2026, against Stage IV rain (Iowa State archive) and NCEI flash flood reports (through Aug 2026); years left out for testing.
+ Beat the National Blend's rain and WPC's Excessive Rainfall Outlook on every day tested. Flash flood odds above 15% are damped from day 3 on.
+ "Seasonal" is now "Looking Ahead": the next 12 months one at a time (GR.ahead). Seasons DJF/MAM/JJA/SON are no longer sent to the page.

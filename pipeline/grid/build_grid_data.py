@@ -19,7 +19,7 @@ days=[run+dt.timedelta(i) for i in range(15)]
 win={'wk1':(days[0],days[6]),'wk2':(days[7],days[13]),'wk34':(days[14],days[14]+dt.timedelta(13))}
 y1=run.year+(1 if run.month==12 else 0)
 mons=[]; m=run.month%12+1; y=run.year+(run.month==12)
-for _ in range(4):
+for _ in range(12):
     mons.append((dt.date(y,m,1),dt.date(y,m,calendar.monthrange(y,m)[1]))); m=m%12+1; y+= (m==1)
 def season(y0,ms):
     a=dt.date(y0 if ms[0]!=12 else y0-1,ms[0],1); e=dt.date(y0,ms[-1],calendar.monthrange(y0,ms[-1])[1]); return a,e
@@ -128,6 +128,32 @@ for w,(a_,b_) in win.items():
 for a_,b_ in mons: k=a_.strftime('%b%Y'); L[k]['snow_in']=encs(snorm(rng(a_,b_)),2); S[k]['snow_in']='snow_norm'
 for k,(a_,b_) in seas.items(): L[k]['snow_in']=encs(snorm(rng(a_,b_)),2); S[k]['snow_in']='snow_norm'
 for mi in range(12): L[f'n{mi}']['snow_in']=encs(SNN[mi],2); S[f'n{mi}']['snow_in']='snow_norm'
+# ---------- Rain: expected inches, heavy rain (2 in+), flash flooding ----------
+RNN=np.load('/home/claude/grid/rain_norm.npz')['n'].astype(np.float32); rain_rng={}; HVC=np.load('/home/claude/grid/heavy_clim.npz')['clim'].astype(np.float32); FFC=np.load('/home/claude/grid/ff_clim.npy').astype(np.float32)
+RA=np.load('/home/claude/grid/rain_amount.npz',allow_pickle=True) if os.path.exists('/home/claude/grid/rain_amount.npz') else None
+if RA is not None and str(RA['run'])!=str(days[0]): RA=None
+def wet(i): return np.nan_to_num(SA['p'][i][2])/12 if SA is not None else 0      # water that is expected to fall as snow
+if RA is not None:
+    for i in range(7):
+        q=RA['p'][i]
+        if np.isfinite(q).all(): L[f'day{i}']['rain_in']=encs(np.maximum(q[1]-wet(i),0),20); S[f'day{i}']['rain_in']='rain'; rain_rng[f'day{i}']=[encs(np.maximum(q[0]-wet(i),0),20),encs(np.maximum(q[2]-wet(i),0),20)]
+    if np.isfinite(RA['week']).all(): L['wk1']['rain_in']=encs(np.maximum(RA['week']-(np.nan_to_num(SA['week'])/12 if SA is not None else 0),0),5); S['wk1']['rain_in']='rain'
+def rnorm(dd): return np.sum([RNN[d.month-1]/calendar.monthrange(d.year,d.month)[1] for d in dd],0)
+for w,(a_,b_) in win.items():
+    if w!='wk1': L[w]['rain_in']=encs(rnorm(rng(a_,b_)),5); S[w]['rain_in']='rain_norm'
+for a_,b_ in mons: k=a_.strftime('%b%Y'); L[k]['rain_in']=encs(rnorm(rng(a_,b_)),5); S[k]['rain_in']='rain_norm'
+for mi in range(12): L[f'n{mi}']['rain_in']=encs(RNN[mi],5); S[f'n{mi}']['rain_in']='rain_norm'
+for n,key,cl_,sn_ in(('rain_heavy','heavy',HVC,'norm_rain'),('flash','flash',FFC,'normal')):
+    cq=lambda dd:1-np.prod(1-np.stack([cl_[min(d.timetuple().tm_yday,366)-1] for d in dd]),0)
+    q=RA[key].copy() if RA is not None else np.full((7,C.shape[-1]),np.nan)
+    if key=='flash': q[3:]=np.where(q[3:]>.15,.15+.4*(q[3:]-.15),q[3:])      # beyond day 3, odds above 15% ran too high in testing
+    for i,d in enumerate(days[:8]):
+        on=i<7 and np.isfinite(q[i]).all(); L[f'day{i}'][n]=encp(q[i] if on else cq([d])); S[f'day{i}'][n]='rain' if on else 'normal_fc'
+    for w,(a_,b_) in win.items():
+        on=w=='wk1' and np.isfinite(q).all(); L[w][n]=encp(1-np.prod(1-q,0) if on else cq(rng(a_,b_))); S[w][n]='rain' if on else 'normal_fc' if w!='wk34' else sn_
+    for a_,b_ in mons: k=a_.strftime('%b%Y'); L[k][n]=encp(cq(rng(a_,b_))); S[k][n]=sn_
+    for mi in range(12):
+        md=rng(dt.date(2023,mi+1,1),dt.date(2023,mi+1,calendar.monthrange(2023,mi+1)[1])); L[f'n{mi}'][n]=encn(np.sum([cl_[d.timetuple().tm_yday-1] for d in md],0)); S[f'n{mi}'][n]=sn_
 # ---------- Tropical storms, NHC live wind chances, El Nino / La Nina ----------
 GD='/home/claude/grid/'
 CTS=np.load(GD+'clim_ts_f16.npz')['clim'].astype(np.float32)
@@ -181,7 +207,7 @@ if EN is not None:
     if 6<=run.month<=10:   # tested: in-season El Nino reading improves rest-of-season US landfall odds
         f=float(np.clip(np.exp(EH['b']*x),0.5,1.6))
         for a,b in mons:
-            if 6<=a.month<=11:
+            if 6<=a.month<=11 and a.year==run.year:
                 k=a.strftime('%b%Y')
                 for hz,base in (('hurricane',clim_p1(9,rng(a,b))),('named_storm',clim_ts1(rng(a,b)))): L[k][hz]=encp(1-(1-base)**f); S[k][hz]='enso'
         for k,(a,b) in seas.items():
@@ -204,7 +230,8 @@ normal_day0['named_storm']=encp(CTS[doy(days[0])])
 for h,n in enumerate(XN): normal_day0[n]=encp(CXE[h,doy(days[0])])
 import os as _os
 score=json.load(open('/home/claude/grid/score_log_summary.json')) if _os.path.exists('/home/claude/grid/score_log_summary.json') else {}
-out={'snow':snow_rng,'fine':fine,'nor':nor_count,'normal_day0':normal_day0,'score':score,'cells':base64.b64encode(G.CELLS.astype(np.uint16).tobytes()).decode(),'ncol':int(G.M5.shape[1]),'lat0':50.0,'lon0':-125.0,'step':0.5,
-     'days':[str(d) for d in days],'win':{k:[str(a),str(b)] for k,(a,b) in win.items()},'months':months,'seasons':seasons,'enso_seasons':enso_seasons,'enso_note':enso_note,'nhc_active':nhc_active,'tc':json.load(open(GD+'tcm.json')) if os.path.exists(GD+'tcm.json') else [],'layers':L,'src':S,'run':str(run),'hrrr':(str(pred['hrrr']) if pred is not None and 'hrrr' in pred.files else ''),'built':dt.datetime.utcnow().strftime('%Y-%m-%dT%H:%MZ'),'names':[n.replace(' County, LA',' Parish, LA') for n in json.load(open('/home/claude/grid/cell_names.json'))]}
+for k in('DJF','MAM','JJA','SON'): L.pop(k,None); S.pop(k,None)      # seasons are now shown month by month (Looking Ahead)
+out={'rain':rain_rng,'snow':snow_rng,'fine':fine,'nor':nor_count,'normal_day0':normal_day0,'score':score,'cells':base64.b64encode(G.CELLS.astype(np.uint16).tobytes()).decode(),'ncol':int(G.M5.shape[1]),'lat0':50.0,'lon0':-125.0,'step':0.5,
+     'days':[str(d) for d in days],'win':{k:[str(a),str(b)] for k,(a,b) in win.items()},'months':months[:4],'ahead':months,'enso_seasons':enso_seasons,'enso_note':enso_note,'nhc_active':nhc_active,'tc':json.load(open(GD+'tcm.json')) if os.path.exists(GD+'tcm.json') else [],'layers':L,'src':S,'run':str(run),'hrrr':(str(pred['hrrr']) if pred is not None and 'hrrr' in pred.files else ''),'built':dt.datetime.utcnow().strftime('%Y-%m-%dT%H:%MZ'),'names':[n.replace(' County, LA',' Parish, LA') for n in json.load(open('/home/claude/grid/cell_names.json'))]}
 json.dump(out,open(out_path,'w'),separators=(',',':'))
 print('layers',len(L),'bytes',os.path.getsize(out_path))
