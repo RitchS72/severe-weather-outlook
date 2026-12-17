@@ -328,5 +328,35 @@
 "brier_normal": 0.000928024939637152,
 "src": "morning"
 }
+},
+{
+"day": "2026-12-16",
+"torn": {
+"reports": 0,
+"cells_hit": 0,
+"fc_sum": 0.33468833590940683,
+"fc_sum_raw": 0.334143431267809,
+"brier": 1.1695858293699407e-08,
+"brier_normal": 1.6548324745398678e-06,
+"src": "morning"
+},
+"hail": {
+"reports": 0,
+"cells_hit": 0,
+"fc_sum": 0.33223410451852287,
+"fc_sum_raw": 0.33223410451852287,
+"brier": 1.071863353341451e-08,
+"brier_normal": 1.917421749613565e-06,
+"src": "morning"
+},
+"wind": {
+"reports": 0,
+"cells_hit": 0,
+"fc_sum": 0.7890344658767263,
+"fc_sum_raw": 0.8363953708631067,
+"brier": 1.8222330568356407e-06,
+"brier_normal": 1.079749341073919e-05,
+"src": "morning"
+}
 }
 ]
