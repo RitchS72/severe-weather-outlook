@@ -29,3 +29,12 @@ Update 2026-12-16 (all storm types study): tested on 2026 days the models had no
  - EF2+ today: violent.py (ef2 in violent.json). Ranking 99.0 vs 89.1 before; same season's top 1000 squares hold 26% of EF2+ squares vs 16%.
  - Heavy snow, any snow, freezing rain, today and tomorrow: winter_nbm.py blends the map with the National Blend of Models (07Z run).
  - Tested and NOT changed (no reliable gain): 2"+ hail, 65 kt+ wind, ice storms, blizzards. Retest when more winters are available.
+Update 2026-12-17:
+ - FIX: NOAA stores every other row of NBM and NHC/NDFD grids right to left. nhc_live.py and winter_nbm.py now put them back in order (eccodes does not).
+   Any new script that reads these grids must check alternativeRowScanning.
+ - Temperatures: temp_blend.py (days 0-9) mixes GEFS with the National Blend of Models plus a local correction. Today's high misses by 1.9 F, was 2.7 F (Dec 2025-Nov 2026).
+   nClimGrid-Daily stamps a day's high with the NEXT day's date. Months and seasons use the last 15 years + El Nino (temp_fix.npz; refresh each December).
+ - Winter: winter_nbm.py retrained on correct grids; blizzard and ice storm odds now use it too.
+ - Hurricanes: tc_models.py adds BLND = average of NHC, Google DeepMind (GDMI) and HCCA.
+ - New types: noreaster and lake_snow from coast_lake.py (norfeat.py, lakefeat.py), once per GEFS run, October to April.
+ - Tested and NOT used: Atlantic water temperature for next season's US hurricane odds (no gain over El Nino alone, 1880-2025).

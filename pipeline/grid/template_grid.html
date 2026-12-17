@@ -307,9 +307,9 @@ const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const CELLS=(()=>{const u=b64(GR.cells); const a=new Uint16Array(u.buffer); return Array.from(a)})();
 const CLL=CELLS.map(k=>{const r=Math.floor(k/GR.ncol), c=k%GR.ncol; return [GR.lat0-GR.step*r, GR.lon0+GR.step*c]});
 const CIDX=new Map(CELLS.map((k,i)=>[k,i]));
-const HAZ=[['torn','Tornadoes','#d7191c'],['torn_ef2plus','Strong tornadoes (EF2+)','#7a0177'],['ef3plus','Violent tornadoes (EF3+)','#49006a'],['hail','Hail','#1a9641'],['hail_2in','Large hail (2"+)','#006837'],['wind','Damaging wind','#2b83ba'],['wind_65kt','Severe wind (75+ mph)','#08306b'],['snow_any','Snow','#6baed6'],['snow_days','Heavy snow','#7b4fc9'],['blizzard_days','Blizzard','#54278f'],['frzr','Freezing rain','#dd3497'],['ice_days','Ice storm','#c51b8a'],['hurricane','Hurricane','#e6550d'],['named_storm','Tropical storm or hurricane','#fd8d3c'],['tmax','High temperature',null],['tmin','Low temperature',null]];
+const HAZ=[['torn','Tornadoes','#d7191c'],['torn_ef2plus','Strong tornadoes (EF2+)','#7a0177'],['ef3plus','Violent tornadoes (EF3+)','#49006a'],['hail','Hail','#1a9641'],['hail_2in','Large hail (2"+)','#006837'],['wind','Damaging wind','#2b83ba'],['wind_65kt','Severe wind (75+ mph)','#08306b'],['snow_any','Snow','#6baed6'],['snow_days','Heavy snow','#7b4fc9'],['blizzard_days','Blizzard','#54278f'],['noreaster',"Nor'easter",'#0b6e6e'],['lake_snow','Lake-effect snow','#1d91c0'],['frzr','Freezing rain','#dd3497'],['ice_days','Ice storm','#c51b8a'],['hurricane','Hurricane','#e6550d'],['named_storm','Tropical storm or hurricane','#fd8d3c'],['tmax','High temperature',null],['tmin','Low temperature',null]];
 const HN=Object.fromEntries(HAZ.map(h=>[h[0],h]));
-const DAILY_T={torn:[2,5,10,15,30,45],torn_ef2plus:[1,2,5,10,15,30],hail:[5,15,30,45,60,75],hail_2in:[2,5,10,15,30,45],wind:[5,15,30,45,60,75],wind_65kt:[2,5,10,15,30,45],snow_days:[5,15,30,45,60,75],ice_days:[2,5,10,15,30,45],blizzard_days:[2,5,10,15,30,45],hurricane:[1,2,5,10,20,40],named_storm:[1,2,5,10,20,40],ef3plus:[0.5,1,2,5,10,15],snow_any:[5,15,30,45,60,75],frzr:[5,15,30,45,60,75]};
+const DAILY_T={torn:[2,5,10,15,30,45],torn_ef2plus:[1,2,5,10,15,30],hail:[5,15,30,45,60,75],hail_2in:[2,5,10,15,30,45],wind:[5,15,30,45,60,75],wind_65kt:[2,5,10,15,30,45],snow_days:[5,15,30,45,60,75],ice_days:[2,5,10,15,30,45],blizzard_days:[2,5,10,15,30,45],hurricane:[1,2,5,10,20,40],named_storm:[1,2,5,10,20,40],ef3plus:[0.5,1,2,5,10,15],snow_any:[5,15,30,45,60,75],noreaster:[5,15,30,45,60,75],lake_snow:[2,5,10,20,30,40],frzr:[5,15,30,45,60,75]};
 const WIN_T=[5,10,20,35,50,70];
 const NORM_T=[0.1,0.25,0.5,1,2,4];
 function ramp(hex,n){const c=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)); return Array.from({length:n},(_,i)=>{const t=i/(n-1); const mix=t<0.6?c.map(v=>Math.round(255+(v-255)*(0.3+0.7*t/0.6))):c.map(v=>Math.round(v*(1-0.55*(t-0.6)/0.4))); return `rgb(${mix.join(',')})`})}
@@ -378,6 +378,11 @@ function drawGrid(vals,colorOf,tip){
 }
 function decode(s,kind){const u=b64(s); return Array.from(u,x=>kind==='t'?x-60:kind==='n'?x/20:x/2)}  // t: degF, n: days, p: percent
 const isFine=(lay,k)=>!!GR.fine?.[lay]?.includes(k), FINE_T=[0.3,0.5,1,2,3,5], dayVals=(lay,k)=>decode(GR.layers[lay][k],isFine(lay,k)?'n':'p');      // EF3+ odds are small, so they are kept in finer steps
+function typeNote(k,lay,src){
+  if(k==='noreaster'){ const i=/^day/.test(lay)?+lay.slice(3):-1, n=i>=0&&src==='coast'&&GR.nor?GR.nor[i]:null;
+    return `<p class="note">${n!=null?`<b>${n===0?'No':n} of 6 model runs show${n===1?'s':''} a nor'easter this day.</b> `:''}Chance of damage reports from a nor'easter: heavy snow, ice, high wind or coastal flooding.</p>` }
+  if(k==='lake_snow') return `<p class="note">Chance of a lake-effect snow report. Bands are narrow, so one town can be buried while the next gets little. Odds above about 45% are rare even in strong events.</p>`;
+  return '' }
 function binsLegend(th,cols,unit,title){const items=th.map((t,i)=>[cols[i],i<th.length-1?`${t}–${th[i+1]}${unit}`:`${t}${unit} or more`]); return legend(items,title)}
 function showGrid(key,layerName,kind,title){
   const L0=GR.layers[layerName]; if(!L0){status('Not available.'); return}
@@ -394,11 +399,11 @@ function showGrid(key,layerName,kind,title){
     const th=fine?FINE_T:kind==='day'?DAILY_T[key]:WIN_T; const cols=ramp(hex,th.length); const col=v=>{let c=null; th.forEach((t,i)=>{if(v>=t) c=cols[i]}); return c}; col.bins=th.map((t,i)=>[t,cols[i]]);
     const nhcTxt=src==='nhc'?(key==='hurricane'?' chance of hurricane-force winds (NHC)':' chance of tropical-storm-force winds (NHC)'):'% chance within 25 miles';
     drawGrid(vals,col,v=>fine?`${v<.1?'Under 0.1':v.toFixed(1)}% chance of an EF3+ tornado within 25 miles`:`${v<1?'Under 1':Math.round(v)}${src==='nhc'?'%'+nhcTxt:nhcTxt}`);
-    $('leg').innerHTML=binsLegend(th,cols,'%',title)+(fine?'<p class="note"><b>Experimental.</b> EF3+ tornadoes are rare, so even 1% is a serious signal. A typical day is 0%. It shows where conditions could support a violent tornado, not where one will hit. Follow SPC and the NWS for tornado watches and warnings.</p>':'');
+    $('leg').innerHTML=binsLegend(th,cols,'%',title)+(fine?'<p class="note"><b>Experimental.</b> EF3+ tornadoes are rare, so even 1% is a serious signal. A typical day is 0%. It shows where conditions could support a violent tornado, not where one will hit. Follow SPC and the NWS for tornado watches and warnings.</p>':'')+typeNote(key,layerName,src);
   }
   const runTxt=GR.run?` (model run ${fmtD(GR.run)})`:'';
   const hrTxt=GR.hrrr?(()=>{const [d,c]=GR.hrrr.split(' '); const [y,m,dd]=d.split('-').map(Number); const t=new Date(Date.UTC(y,m-1,dd,parseInt(c))); return ` (run of ${t.toLocaleString(undefined,{weekday:'short',hour:'numeric'})})`})():runTxt;
-  $('src').textContent=src==='nhc'?'Source: National Hurricane Center wind chances for the active storm (live), with your model elsewhere':src==='enso'?'Source: your hurricane records adjusted for the current El Niño / La Niña reading (tested on 1900–2025)':src==='enso_hist'?'Source: your hurricane records, 1900–2025 seasons with this El Niño / La Niña state (history, not a forecast). '+(GR.enso_note||''):src==='gefs_ec'?'Source: GEFS + ECMWF models + your storm records'+runTxt:src==='hrrr_spc'?'Source: HRRR + GEFS models blended with SPC\'s Day 1 outlook'+hrTxt:src==='gefs_spc'?'Source: GEFS model blended with SPC\'s Day 1 outlook'+runTxt:src==='hrrr'?'Source: HRRR high-resolution model + your storm records'+hrTxt:src==='gefs'?'Source: GEFS forecast model + your storm records'+runTxt:src==='normal_fc'?'Source: 30-year normal (the forecast model had no edge this far out)':src==='normal'?'Source: 30-year normal, 1996–2025 storm records':src==='nbm'?'Source: GEFS, ECMWF and HRRR models blended with NOAA\'s National Blend of Models (tested on January to April 2026)'+runTxt:src==='violent'?'Source: today\'s tornado odds combined with storm ingredients from the HRRR model, learned from tornadoes since 1979'+hrTxt:src==='nclim'?'Source: NOAA 1991–2020 normals':src==='gefs_t'?'Source: GEFS forecast model, adjusted to local normals'+runTxt:'';
+  $('src').textContent=src==='nhc'?'Source: National Hurricane Center wind chances for the active storm (live), with your model elsewhere':src==='enso'?'Source: your hurricane records adjusted for the current El Niño / La Niña reading (tested on 1900–2025)':src==='enso_hist'?'Source: your hurricane records, 1900–2025 seasons with this El Niño / La Niña state (history, not a forecast). '+(GR.enso_note||''):src==='gefs_ec'?'Source: GEFS + ECMWF models + your storm records'+runTxt:src==='hrrr_spc'?'Source: HRRR + GEFS models blended with SPC\'s Day 1 outlook'+hrTxt:src==='gefs_spc'?'Source: GEFS model blended with SPC\'s Day 1 outlook'+runTxt:src==='hrrr'?'Source: HRRR high-resolution model + your storm records'+hrTxt:src==='gefs'?'Source: GEFS forecast model + your storm records'+runTxt:src==='normal_fc'?'Source: 30-year normal (the forecast model had no edge this far out)':src==='normal'?'Source: 30-year normal, 1996–2025 storm records':src==='coast'?'Source: 6 GEFS model runs'+(key==='lake_snow'?', Great Lakes water temperatures':'')+' and storm reports since 1996 (tested on seasons it had not seen)'+runTxt:src==='t_nbm'?'Source: GEFS and NOAA\'s National Blend of Models, corrected for local differences'+runTxt:src==='tout'?'Source: the last 15 years of NOAA temperatures, adjusted for El Niño / La Niña. An outlook, not a day-by-day forecast':src==='nbm'?'Source: GEFS, ECMWF and HRRR models blended with NOAA\'s National Blend of Models (tested on January to April 2026)'+runTxt:src==='violent'?'Source: today\'s tornado odds combined with storm ingredients from the HRRR model, learned from tornadoes since 1979'+hrTxt:src==='nclim'?'Source: NOAA 1991–2020 normals':src==='gefs_t'?'Source: GEFS forecast model, adjusted to local normals'+runTxt:'';
   $('status').style.display='none';
   const sc=GR.score?.[key]; if(sc&&sc.skill!=null&&(kind==='day'||kind==='win')) $('src').textContent+=` · Track record, last ${sc.days} days: ${sc.skill>=0?Math.round(sc.skill*100)+'% better':Math.round(-sc.skill*100)+'% worse'} than normal`;
 }
@@ -433,7 +438,7 @@ const PICK={};
 function wire(ids,fn){fn=surgeOr(fn); if($('sv')) ids=ids.concat('sv'); const run=()=>{document.querySelectorAll('#side input[type=radio]').forEach(r=>r.checked=false); $('tilt').innerHTML=''; fn()}; const K=id=>TAB+':'+id; ids.forEach(id=>{const e=$(id); if(!e||e.tagName!=='SELECT'||e.id==='tv'||e.id==='tc') return; const v=PICK[K(id)]; if(v!=null&&[...e.options].some(o=>o.value===v)) e.value=v}); ids.forEach(id=>{if($(id)) $(id).onchange=()=>{if($(id).tagName==='SELECT') PICK[K(id)]=$(id).value; run()}}); run(); $('refresh')&&($('refresh').onclick=()=>run())}
 const MENU=[['Tornadoes','#d7191c',[['torn','All tornadoes'],['torn_ef2plus','EF2+ (strong)'],['ef3plus','EF3+ (violent)']]],
  ['Hurricanes','#e6700d',[['named_storm','Tropical storms and hurricanes'],['hurricane','Hurricanes only'],['surge','Storm surge'],['current','Current Storms']]],
- ['Winter Storms','#7b4fc9',[['snow_any','Snow'],['snow_days','Heavy snow'],['blizzard_days','Blizzard'],['frzr','Freezing rain'],['ice_days','Ice storm']]],
+ ['Winter Storms','#7b4fc9',[['snow_any','Snow'],['snow_days','Heavy snow'],['blizzard_days','Blizzard'],['noreaster',"Nor'easters"],['lake_snow','Lake-effect snow'],['frzr','Freezing rain'],['ice_days','Ice storm']]],
  ['Hail','#1a9641',[['hail','All hail'],['hail_2in','Large hail (2"+)']]],
  ['Wind','#2b83ba',[['wind','Damaging wind'],['wind_65kt','Severe wind (75+ mph)']]],
  ['Temperature','#b5651d',[['tmax','High temperature'],['tmin','Low temperature']]]];
@@ -470,7 +475,7 @@ async function showSurge(v){
 }
 // ---------- biggest risks, today and tomorrow ----------
 const FAM={torn_ef2plus:'torn',ef3plus:'torn',hail_2in:'hail',wind_65kt:'wind',blizzard_days:'snow_days',ice_days:'frzr',hurricane:'named_storm'};
-const RISKCOL={torn:'#d7191c',hail:'#1a9641',wind:'#2b83ba',snow_days:'#7b4fc9',frzr:'#dd3497',named_storm:'#e6700d'};
+const RISKCOL={torn:'#d7191c',hail:'#1a9641',wind:'#2b83ba',snow_days:'#7b4fc9',frzr:'#dd3497',named_storm:'#e6700d',noreaster:'#0b6e6e',lake_snow:'#1d91c0'};
 function topRisks(di,max){
   const out=[]; for(const [k,name,hex] of HAZ){ if(!hex||k==='snow_any'||k==='ef3plus') continue; const src=GR.src?.['day'+di]?.[k]; if(!src||/^normal/.test(src)) continue;
     const v=dayVals('day'+di,k), th=DAILY_T[k]; let m=0; for(const x of v) if(x>m) m=x; if(m<th[0]) continue;
@@ -522,7 +527,7 @@ function showTop(di,title){
   $('leg').innerHTML=legend(R.map(r=>[r.hex,`${r.name}: up to ${pct(r.m)} (shaded from ${r.th[0]}%)`]),'Threats, '+title)+'<p class="note">Darker means a higher chance within 25 miles. Stripes mean more than one risk. Tap the map for details.</p>';
 }
 // ---------- hurricane model tracks (only while a storm is in range of the lower 48) ----------
-const TCM={OFCL:['NHC official forecast',dark?'#ffffff':'#111111'],TVCN:['Average of models','#8a949b'],HFSA:['HAFS-A','#e6194b'],HFSB:['HAFS-B','#f58231'],HWRF:['HWRF','#a12fc4'],HMON:['HMON','#c79a00'],AVNO:['GFS','#2f7bff'],GDMN:['Google DeepMind','#22a35a']};
+const TCM={BLND:['App blend (best tested)','#ff2e88'],OFCL:['NHC official forecast',dark?'#ffffff':'#111111'],TVCN:['Average of models','#8a949b'],HFSA:['HAFS-A','#e6194b'],HFSB:['HAFS-B','#f58231'],HWRF:['HWRF','#a12fc4'],HMON:['HMON','#c79a00'],AVNO:['GFS','#2f7bff'],GDMN:['Google DeepMind','#22a35a']};
 const TCS=(GR.tc||[]).filter(x=>Date.now()-new Date(x.at.replace(':00Z',':00:00Z'))<24*36e5)      // never show old tracks
   .map(x=>{const h=Math.round(new Date(x.at.replace(':00Z',':00:00Z'))/36e5); return {...x,models:x.models.map(m=>({...m,p:[[h,x.lat,x.lon,m.p.some(q=>q[3])?x.kt:0,x.mb],...m.p.filter(q=>q[0]>h)]})).filter(m=>m.p.length>1)}});
 let tcPick='all', tcHome=null;
@@ -567,20 +572,21 @@ async function showTropics(){
 }
 function showTC(id){
   const S0=TCS.find(x=>x.id===id); if(!S0) return; req++; clear(); clearGrid(); $('status').style.display='none'; $('src').textContent='';
-  const grp=L.layerGroup(), B=[[S0.lat,S0.lon]], M=S0.models.slice().sort((a,b)=>(a.m==='OFCL')-(b.m==='OFCL'));
-  M.forEach(m=>{const [n,col]=TCM[m.m], off=m.m==='OFCL', ll=m.p.map(q=>[q[1],q[2]]); B.push(...ll);
+  const grp=L.layerGroup(), B=[[S0.lat,S0.lon]], RK=m=>m==='OFCL'?2:m==='BLND'?1:0, M=S0.models.slice().sort((a,b)=>RK(a.m)-RK(b.m));
+  M.forEach(m=>{const [n,col]=TCM[m.m], off=m.m==='OFCL', bl=m.m==='BLND', ll=m.p.map(q=>[q[1],q[2]]); B.push(...ll);
+    if(bl) m.p.forEach(q=>{const h=q[0]-m.p[0][0]; if(q[5]&&(h%24===0||q===m.p[m.p.length-1])) L.circle([q[1],q[2]],{pane:'overlayPane',radius:q[5]*1609.34,color:col,weight:1,opacity:.55,fillColor:col,fillOpacity:.1,interactive:false}).addTo(grp)});
     if(off) L.polyline(ll,{pane:'top',color:dark?'#000':'#fff',weight:8,opacity:.8,interactive:false}).addTo(grp);
-    L.polyline(ll,{pane:'top',color:col,weight:off?4.5:2.8,opacity:.95,dashArray:m.m==='TVCN'?'7 6':null,interactive:false}).addTo(grp);
+    L.polyline(ll,{pane:'top',color:col,weight:off?4.5:bl?4:2.8,opacity:.95,dashArray:m.m==='TVCN'?'7 6':null,interactive:false}).addTo(grp);
     m.p.forEach((q,i)=>{ if(!i||q[0]%12) return; const day=q[0]%24===0;
       L.circleMarker([q[1],q[2]],{pane:'top',radius:day?(off?6:4.5):3,color:dark?'#000':'#fff',weight:1,fillColor:col,fillOpacity:1,interactive:false}).addTo(grp);
-      L.circleMarker([q[1],q[2]],{pane:'top',radius:12,stroke:false,fillOpacity:0}).bindPopup(`<div class="mepop"><b>${esc(n)}</b><br>${esc(tcWhen(q[0]))}${q[3]?`<br>Winds about <b>${mph(q[3])} mph</b> (${tcCat(q[3])})`:''}${q[4]?`<br>Pressure ${q[4]} mb`:''}</div>`,{autoPan:false}).addTo(grp)})});
+      L.circleMarker([q[1],q[2]],{pane:'top',radius:12,stroke:false,fillOpacity:0}).bindPopup(`<div class="mepop"><b>${esc(n)}</b><br>${esc(tcWhen(q[0]))}${q[3]?`<br>Winds about <b>${mph(q[3])} mph</b> (${tcCat(q[3])})`:''}${q[4]?`<br>Pressure ${q[4]} mb`:''}${q[5]?`<br>Center was within ${q[5]} miles in 2 of 3 past forecasts`:''}</div>`,{autoPan:false}).addTo(grp)})});
   L.circleMarker([S0.lat,S0.lon],{pane:'top',radius:9,color:'#fff',weight:3,fillColor:TCCOL(S0.kt),fillOpacity:1,interactive:false}).addTo(grp);
   overlay=grp.addTo(map);
   tcFit(L.latLngBounds(B.filter(q=>q[1]<0)).extend([[S0.lat+3,S0.lon-3],[S0.lat-1.5,S0.lon+3]]));
   {const c=map.latLngToContainerPoint([S0.lat,S0.lon]), d=c.x<62?'right':c.x>map.getSize().x-62?'left':'bottom'; L.tooltip({permanent:true,direction:d,offset:{right:[10,0],left:[-10,0],bottom:[0,10]}[d],className:'tctag'}).setLatLng([S0.lat,S0.lon]).setContent(tcTag(S0)).addTo(grp)}
-  const rows=S0.models.map(m=>{const pk=Math.max(...m.p.map(q=>q[3])), lowmb=Math.min(...m.p.map(q=>q[4]||9999)), l=tcLand(m.p), stale=(new Date(S0.at.replace(':00Z',':00:00Z'))-new Date(m.run.replace(':00Z',':00:00Z')))/36e5;
+  const bln=S0.models.some(m=>m.m==='BLND'); const rows=S0.models.map(m=>{const pk=Math.max(...m.p.map(q=>q[3])), lowmb=Math.min(...m.p.map(q=>q[4]||9999)), l=tcLand(m.p), stale=(new Date(S0.at.replace(':00Z',':00:00Z'))-new Date(m.run.replace(':00Z',':00:00Z')))/36e5;
     return `<div class="tcm"><i style="background:${TCM[m.m][1]}"></i><span><b>${esc(TCM[m.m][0])}</b>${pk?`: peak ${mph(pk)} mph${lowmb<9999?`, ${lowmb} mb`:''}`:''}<small>${l?l.now?'Over land now':`Reaches land near ${esc(CNAMES[l.c]||'the coast')}, ${esc(tcWhen(l.h))}${l.kt?`, winds near ${mph(l.kt)} mph just before`:''}`:'No landfall on the lower 48 through '+esc(tcWhen(m.p[m.p.length-1][0]))}${stale>=6?` (run ${stale} hours older)`:''}</small></span></div>`}).join('');
-  $('leg').innerHTML=`<b class="tch">${esc(tcName(S0))} <small>${esc(tcKind(S0))}</small></b><div>${tcNow(S0)}<br><small class="note">As of ${esc(tcWhen(new Date(S0.at.replace(':00Z',':00:00Z'))/36e5))}</small></div>${rows||'<p class="note">No model tracks yet.</p>'}<p class="note">Lines show where each model takes the center. Wind, rain, surge and tornadoes reach far beyond it. Where models disagree, the track is uncertain. Landfall spots are approximate. Follow the NHC official forecast and local officials.</p>`;
+  $('leg').innerHTML=`<b class="tch">${esc(tcName(S0))} <small>${esc(tcKind(S0))}</small></b><div>${tcNow(S0)}<br><small class="note">As of ${esc(tcWhen(new Date(S0.at.replace(':00Z',':00:00Z'))/36e5))}</small></div>${rows||'<p class="note">No model tracks yet.</p>'}${bln?'<p class="note"><b>App blend</b> averages the NHC forecast, Google\'s AI model and NHC\'s best model mix. On 2026 storms its track error was 6% smaller than NHC\'s own and its wind error 9% smaller. Pink circles held the center in 2 of 3 Atlantic forecasts. They show the center only, not how far the storm reaches.</p>':''}<p class="note">Lines show where each model takes the center. Wind, rain, surge and tornadoes reach far beyond it. Where models disagree, the track is uncertain. Landfall spots are approximate. Follow the NHC official forecast and local officials.</p>`;
 }
 function dayOpts(){ const days=GR.days.slice(0,8), t=new Date(), today=`${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`;
   const opts=days.map((d,i)=>[i,d]).filter(([i,d])=>d>=today).map(([i,d])=>[i,(d===today?'Today, ':'')+fmtD(d)]); return {days,today,opts:opts.length?opts:[[7,fmtD(days[7])]]} }
@@ -600,10 +606,10 @@ const TABS={
    wire(['h','w'],()=>{const k=$('h').value,w=$('w').value; const t=k.startsWith('tm'); showGrid(k,w,t?'t':'win',(t?(k==='tmax'?'Average high':'Average low'):'Chance of at least one day within 25 miles')+', '+W.find(x=>x[0]===w)[1])}) },
  monthly(){ const M=GR.months.map(([k,lab])=>[k,lab]);
    panel(typeCtl()+sel('m','Month',M), MONTHLY_ITEMS);
-   wire(['h','m'],()=>{const k=$('h').value,m=$('m').value; const t=k.startsWith('tm'); showGrid(k,m,t?'t':'win',(t?(k==='tmax'?'Normal high':'Normal low'):'Chance of at least one day within 25 miles')+', '+M.find(x=>x[0]===m)[1])}) },
+   wire(['h','m'],()=>{const k=$('h').value,m=$('m').value; const t=k.startsWith('tm'); showGrid(k,m,t?'t':'win',(t?(k==='tmax'?'Expected average high':'Expected average low'):'Chance of at least one day within 25 miles')+', '+M.find(x=>x[0]===m)[1])}) },
  seasonal(){ const S=GR.seasons;
    panel(typeCtl()+sel('s','Season',S), SEASONAL_ITEMS);
-   wire(['h','s'],()=>{const k=$('h').value; const hu=k==='hurricane'||k==='named_storm'; const ss=$('s'); const want=S.concat(hu?(GR.enso_seasons||[]):[]); if(ss.options.length!==want.length){const cur=ss.value; ss.innerHTML=want.map(([v,t])=>`<option value="${esc(v)}">${esc(t)}</option>`).join(''); if(want.some(x=>x[0]===cur)) ss.value=cur} const s=ss.value; const t=k.startsWith('tm'); showGrid(k,s,t?'t':'win',(t?(k==='tmax'?'Normal high':'Normal low'):'Chance of at least one day within 25 miles')+', '+(S.concat(GR.enso_seasons||[])).find(x=>x[0]===s)[1])}) },
+   wire(['h','s'],()=>{const k=$('h').value; const hu=k==='hurricane'||k==='named_storm'; const ss=$('s'); const want=S.concat(hu?(GR.enso_seasons||[]):[]); if(ss.options.length!==want.length){const cur=ss.value; ss.innerHTML=want.map(([v,t])=>`<option value="${esc(v)}">${esc(t)}</option>`).join(''); if(want.some(x=>x[0]===cur)) ss.value=cur} const s=ss.value; const t=k.startsWith('tm'); showGrid(k,s,t?'t':'win',(t?(k==='tmax'?'Expected average high':'Expected average low'):'Chance of at least one day within 25 miles')+', '+(S.concat(GR.enso_seasons||[])).find(x=>x[0]===s)[1])}) },
  normal(){ panel(typeCtl()+sel('m','Month',MON.map((n,i)=>['n'+i,n])),SURGE_RISK_ITEMS);
    wire(['h','m'],()=>{const k=$('h').value,m=$('m').value; const t=k.startsWith('tm'); showGrid(k,m,t?'t':'n',(t?(k==='tmax'?'Normal high':'Normal low'):'Average days within 25 miles')+', '+MON[+m.slice(1)])}) }
 };
@@ -677,7 +683,7 @@ function showHourly(){
 const NHCC=[[1,'#fff5eb'],[5,'#fdd0a2'],[10,'#fdae6b'],[20,'#fd8d3c'],[40,'#e6550d'],[70,'#a63603']];
 if(HR&&HR.layers.nhc64){HF.nhc64=['Hurricane-force wind chance (NHC)',v=>v,binCol(NHCC),v=>`${Math.round(v)}% chance of hurricane-force winds`,()=>legend(NHCC.map(([t,c],i)=>[c,i<NHCC.length-1?`${t}–${NHCC[i+1][0]}%`:`${t}%+`]),'Chance of hurricane-force winds (NHC)')];
  HF.nhc34=['Tropical-storm-force wind chance (NHC)',v=>v,binCol(NHCC),v=>`${Math.round(v)}% chance of tropical-storm-force winds`,()=>legend(NHCC.map(([t,c],i)=>[c,i<NHCC.length-1?`${t}–${NHCC[i+1][0]}%`:`${t}%+`]),'Chance of tropical-storm-force winds (NHC)')];}
-const HFOR=k=>/^torn|^ef3/.test(k)?'rot':/^hail/.test(k)?'hail':/^wind/.test(k)?'gust':/^(snow|bliz|frzr|ice)/.test(k)?'ptype':k==='surge'?'surge':/^tm/.test(k)?'temp':HF.nhc64?(k==='hurricane'?'nhc64':'nhc34'):'gust';
+const HFOR=k=>/^torn|^ef3/.test(k)?'rot':/^hail/.test(k)?'hail':/^wind/.test(k)?'gust':/^(snow|bliz|frzr|ice|nor|lake)/.test(k)?'ptype':k==='surge'?'surge':/^tm/.test(k)?'temp':HF.nhc64?(k==='hurricane'?'nhc64':'nhc34'):'gust';
 const hourOpts=()=>{const now=Date.now()-3600e3, o=HR.times.map((t,i)=>[i,hrFmt(t),new Date(t.replace(':00Z',':00:00Z')).getTime()]).filter(x=>x[2]>=now).map(x=>[x[0],x[1]]); return o.length?o:[[HR.times.length-1,hrFmt(HR.times[HR.times.length-1])]]};
 function stopPlay(){ if(hrTimer){clearInterval(hrTimer); hrTimer=null} if($('hplay')) $('hplay').textContent='▶ Play' }
 function playBtn(fn){ stopPlay(); $('hplay').onclick=()=>{ if(hrTimer) return stopPlay(); $('hplay').textContent='■ Stop';

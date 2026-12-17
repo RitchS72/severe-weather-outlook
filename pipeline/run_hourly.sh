@@ -33,6 +33,8 @@ if [ -n "$HRRR_D" ]; then
   OMP_NUM_THREADS=2 python3 predict_hrrr.py $PREV "$HRRR_D" "$HRRR_C" || python3 predict_hrrr.py
 else python3 predict_hrrr.py; fi
 timeout 300 python3 violent.py || rm -f violent.npz     # experimental EF3+ odds for today
+timeout 500 python3 coast_lake.py || rm -f coast_lake.npz     # nor'easters and lake-effect snow, once per GEFS run
+timeout 300 python3 temp_blend.py || rm -f temp_blend.npz     # highs and lows blended with the National Blend of Models
 timeout 300 python3 winter_nbm.py || rm -f winter_blend.npz     # winter odds blended with the National Blend of Models
 python3 track.py after || true                   # save this morning's forecasts once a day
 python3 nhc_live.py || true

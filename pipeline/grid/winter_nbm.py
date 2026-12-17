@@ -1,4 +1,4 @@
-# Heavy snow, any snow and freezing rain for today and tomorrow: the map's odds blended with NOAA's National Blend of Models (NBM).
+# Heavy snow, any snow, blizzards, ice storms and freezing rain for today and tomorrow: the map's odds blended with NOAA's National Blend of Models (NBM).
 # NBM part learned from winters 2022-2025, blend weights from Jan-Apr 2026; settings in winter_nbm.pkl. Nov-Apr only. If NBM can't be read the map keeps its own odds.
 # National Blend of Models (NOAA), 07 UTC run: 24-hour snow and ice odds and gusts for storm day 1 (12Z-12Z) and day 2, averaged and peaked per map square
 import sys,os,time,datetime as dt,numpy as np,eccodes
@@ -20,7 +20,9 @@ def agg(x):
 def field(url,s,e):
     h=eccodes.codes_new_from_message(g.get(url,(s,e if e is not None else '')))
     if CM is None: setup(h)
-    eccodes.codes_set(h,'missingValue',9999); x=eccodes.codes_get_values(h); eccodes.codes_release(h); return agg(x)
+    eccodes.codes_set(h,'missingValue',9999); x=eccodes.codes_get_values(h)
+    if eccodes.codes_get(h,'alternativeRowScanning'): x=x.reshape(-1,eccodes.codes_get(h,'Nx')).copy(); x[1::2]=x[1::2,::-1]; x=x.ravel()      # every other row is stored right to left
+    eccodes.codes_release(h); return agg(x)
 def day(d,cyc=7):
     out=np.full((2,G.NC,len(NAMES)),np.nan,np.float32)
     for L,f1 in((0,29),(1,53)):
@@ -58,7 +60,7 @@ def main():
     if os.path.exists(OUT): os.remove(OUT)
     P=np.load(GD+'pred.npz',allow_pickle=True); X=np.load(GD+'pred_extra.npz'); d=dt.date.fromisoformat(str(P['run']))
     if d.month not in(11,12,1,2,3,4): print('winter blend: off season'); return
-    Q=joblib.load(GD+'winter_nbm.pkl'); C=np.load(GD+'clim_f16.npz')['clim']; CX=np.load(GD+'clim_extra_f16.npz')['clim']; cl={'snow_days':C[6],'snow_any':CX[1],'frzr':CX[2]}; mp={'snow_days':P['day'][6],'snow_any':X['day'][1],'frzr':X['day'][2]}
+    Q=joblib.load(GD+'winter_nbm.pkl'); C=np.load(GD+'clim_f16.npz')['clim']; CX=np.load(GD+'clim_extra_f16.npz')['clim']; cl={'snow_days':C[6],'ice_days':C[7],'blizzard_days':C[8],'snow_any':CX[1],'frzr':CX[2]}; mp={'snow_days':P['day'][6],'ice_days':P['day'][7],'blizzard_days':P['day'][8],'snow_any':X['day'][1],'frzr':X['day'][2]}
     x=day(d); T=[(0,0,x[0]),(1,1,x[1])] if np.isfinite(x[0]).all() else None; src=f'{d} 07Z'
     if T is None: y=day(d-dt.timedelta(1)); T=[(0,1,y[1])]; src=f'{d-dt.timedelta(1)} 07Z'      # this morning's run is not out yet: yesterday's still covers today
     O={}
@@ -66,7 +68,8 @@ def main():
         if not np.isfinite(v).all(): continue
         j=min((d+dt.timedelta(i)).timetuple().tm_yday-1,366)
         for n in cl: O[f'day{i}|{n}']=blend(Q[n,L],mp[n][i],nbm_odds(Q[n,L],v,cl[n][j].astype(np.float32))).astype(np.float32)
-    for i in(0,1):       # heavy snow can't be likelier than any snow
+    for i in(0,1):       # heavy snow can't be likelier than any snow, nor an ice storm likelier than freezing rain
+        if f'day{i}|frzr' in O: O[f'day{i}|frzr']=np.maximum(O[f'day{i}|frzr'],O[f'day{i}|ice_days'])
         if f'day{i}|snow_any' in O: O[f'day{i}|snow_any']=np.maximum(O[f'day{i}|snow_any'],O[f'day{i}|snow_days'])
     if O: np.savez(OUT,run=str(d),**O)
     print('winter blend',d,'NBM',src,{k:f'{100*v.max():.0f}%' for k,v in O.items()})

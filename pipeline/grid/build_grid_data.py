@@ -28,6 +28,20 @@ seas={'DJF':season(sy,[12,1,2]),'MAM':season(sy,[3,4,5]),'JJA':season(sy,[6,7,8]
 if run.month in (1,2): seas['DJF']=season(run.year,[12,1,2])
 L={};S={}
 gate=pred['gate'].item() if pred is not None else {}
+# temperatures: days 0-9 from the tested GEFS + National Blend mix; months and seasons from the last 15 years plus the El Nino / La Nina effect
+# (1996-2026 test: beats the 1991-2020 normal, which has run 1.7 F too cool on highs since 2021)
+PT2=pred; TSRC='gefs_t'
+if pred is not None and os.path.exists('/home/claude/grid/temp_blend.npz'):
+    _t=np.load('/home/claude/grid/temp_blend.npz',allow_pickle=True)
+    if str(_t['run'])==str(days[0]): PT2=_t; TSRC='t_nbm' if int(_t['nbm'])>0 else 'gefs_t'
+_f=np.load('/home/claude/grid/temp_fix.npz')
+try: _n=json.load(open('/home/claude/grid/enso_now.json')); NX=float(np.clip(_n['nino34_3mo']-_f['nino15'][int(_n['months'][-1][5:7])-1],-2.2,2.2))
+except Exception: NX=0.
+def tout(v,dd):
+    o=0
+    for d in dd:
+        k=(d.year-days[0].year)*12+d.month-days[0].month; m=d.month-1; o=o+_f[v+'_base'][m]+(NX*_f[v+('_n1' if k<=1 else '_n3')][m].astype(np.float32) if k<=3 else 0)
+    return o/len(dd)
 for i,d in enumerate(days[:8]):
     k=f'day{i}'; L[k]={}; S[k]={}
     for h,n in enumerate(HZ):
@@ -37,7 +51,7 @@ for i,d in enumerate(days[:8]):
         elif pred is not None and gate.get(n,{}).get('day',0)>=i+1: L[k][n]=encp(pred['day'][h,i]); S[k][n]='gefs'
         else: L[k][n]=encp(C[h,doy(d)]); S[k][n]='normal_fc'
     if pred is not None:
-        L[k]['tmax']=enct(c2f(pred['tmax'][i])); L[k]['tmin']=enct(c2f(pred['tmin'][i])); S[k]['tmax']=S[k]['tmin']='gefs_t'
+        L[k]['tmax']=enct(c2f(PT2['tmax'][i])); L[k]['tmin']=enct(c2f(PT2['tmin'][i])); S[k]['tmax']=S[k]['tmin']=TSRC
     else:
         L[k]['tmax']=enct(c2f(tnorm('tmax',[d]))); L[k]['tmin']=enct(c2f(tnorm('tmin',[d]))); S[k]['tmax']=S[k]['tmin']='nclim'
 for w,(a,b) in win.items():
@@ -47,20 +61,20 @@ for w,(a,b) in win.items():
         else: L[w][n]=encp(clim_p1(h,rng(a,b))); S[w][n]='normal_fc' if w!='wk34' else 'normal'
     if pred is not None and w in ('wk1','wk2'):
         j=0 if w=='wk1' else 7
-        L[w]['tmax']=enct(c2f(pred['tmax'][j:j+7].mean(0))); L[w]['tmin']=enct(c2f(pred['tmin'][j:j+7].mean(0))); S[w]['tmax']=S[w]['tmin']='gefs_t'
+        L[w]['tmax']=enct(c2f(PT2['tmax'][j:j+7].mean(0))); L[w]['tmin']=enct(c2f(PT2['tmin'][j:j+7].mean(0))); S[w]['tmax']=S[w]['tmin']=TSRC
     else:
-        L[w]['tmax']=enct(c2f(tnorm('tmax',rng(a,b)))); L[w]['tmin']=enct(c2f(tnorm('tmin',rng(a,b)))); S[w]['tmax']=S[w]['tmin']='nclim'
+        for v in('tmax','tmin'): L[w][v]=enct(c2f(tout(v,rng(a,b)))); S[w][v]='tout'
 months=[]
 for a,b in mons:
     k=a.strftime('%b%Y'); months.append([k,a.strftime('%B %Y')]); L[k]={}; S[k]={}
     for h,n in enumerate(HZ): L[k][n]=encp(clim_p1(h,rng(a,b))); S[k][n]='normal'
-    L[k]['tmax']=enct(c2f(TN['tmax'][a.month-1])); L[k]['tmin']=enct(c2f(TN['tmin'][a.month-1])); S[k]['tmax']=S[k]['tmin']='nclim'
+    for v in('tmax','tmin'): L[k][v]=enct(c2f(tout(v,rng(a,b)))); S[k][v]='tout'
 SL={'DJF':'Winter','MAM':'Spring','JJA':'Summer','SON':'Fall'}; seasons=[]
 for k,(a,b) in seas.items():
     seasons.append([k,f"{SL[k]} {a.strftime('%b %Y')} – {b.strftime('%b %Y')}"]); L[k]={}; S[k]={}
     for h,n in enumerate(HZ): L[k][n]=encp(clim_p1(h,rng(a,b))); S[k][n]='normal'
     ms=sorted({d.month for d in rng(a,b)})
-    L[k]['tmax']=enct(c2f(np.mean([TN['tmax'][m-1] for m in ms],0))); L[k]['tmin']=enct(c2f(np.mean([TN['tmin'][m-1] for m in ms],0))); S[k]['tmax']=S[k]['tmin']='nclim'
+    for v in('tmax','tmin'): L[k][v]=enct(c2f(tout(v,rng(a,b)))); S[k][v]='tout'
 for mi in range(12):
     k=f'n{mi}'; L[k]={}; S[k]={}; md=rng(dt.date(2023,mi+1,1),dt.date(2023,mi+1,calendar.monthrange(2023,mi+1)[1]))
     for h,n in enumerate(HZ): L[k][n]=encn(C[h,[doy(d) for d in md]].sum(0)); S[k][n]='normal'
@@ -83,6 +97,22 @@ for h,n in enumerate(XN):
     for k,(a_,b_) in seas.items(): L[k][n]=encp(climx1(h,rng(a_,b_))); S[k][n]='normal'
     for mi in range(12):
         md=rng(dt.date(2023,mi+1,1),dt.date(2023,mi+1,calendar.monthrange(2023,mi+1)[1])); L[f'n{mi}'][n]=encn(CXE[h,[doy(d) for d in md]].sum(0)); S[f'n{mi}'][n]='normal'
+# ---------- Nor'easters and lake-effect snow (tested GEFS models for the next 7-8 days, 1996-2025 records after that) ----------
+def full(f):
+    z=np.load('/home/claude/grid/'+f); o=np.zeros((366,C.shape[-1]),np.float32); o[:,z['cells']]=z['clim'].astype(np.float32); return o
+CL2={'noreaster':full('nor_clim.npz'),'lake_snow':full('lake_clim.npz')}; CLK=np.load('/home/claude/grid/coast_lake.npz',allow_pickle=True) if os.path.exists('/home/claude/grid/coast_lake.npz') else None
+if CLK is not None and str(CLK['run'])!=str(days[0]): CLK=None
+nor_count=CLK['count'].tolist() if CLK is not None else None
+for n,key,nd in(('noreaster','nor',7),('lake_snow','lake',8)):
+    cq=lambda dd:1-np.prod(1-np.stack([CL2[n][min(d.timetuple().tm_yday,366)-1] for d in dd]),0)
+    for i,d in enumerate(days[:8]):
+        on=CLK is not None and i<nd; L[f'day{i}'][n]=encp(CLK[key][i] if on else cq([d])); S[f'day{i}'][n]='coast' if on else 'normal_fc'
+    for w,(a_,b_) in win.items():
+        on=CLK is not None and w=='wk1'; L[w][n]=encp(1-np.prod(1-CLK[key][:7],0) if on else cq(rng(a_,b_))); S[w][n]='coast' if on else 'normal_fc' if w!='wk34' else 'normal'
+    for a_,b_ in mons: k=a_.strftime('%b%Y'); L[k][n]=encp(cq(rng(a_,b_))); S[k][n]='normal'
+    for k,(a_,b_) in seas.items(): L[k][n]=encp(cq(rng(a_,b_))); S[k][n]='normal'
+    for mi in range(12):
+        md=rng(dt.date(2023,mi+1,1),dt.date(2023,mi+1,calendar.monthrange(2023,mi+1)[1])); L[f'n{mi}'][n]=encn(np.sum([CL2[n][d.timetuple().tm_yday-1] for d in md],0)); S[f'n{mi}'][n]='normal'
 # ---------- Tropical storms, NHC live wind chances, El Nino / La Nina ----------
 GD='/home/claude/grid/'
 CTS=np.load(GD+'clim_ts_f16.npz')['clim'].astype(np.float32)
@@ -159,7 +189,7 @@ normal_day0['named_storm']=encp(CTS[doy(days[0])])
 for h,n in enumerate(XN): normal_day0[n]=encp(CXE[h,doy(days[0])])
 import os as _os
 score=json.load(open('/home/claude/grid/score_log_summary.json')) if _os.path.exists('/home/claude/grid/score_log_summary.json') else {}
-out={'fine':fine,'normal_day0':normal_day0,'score':score,'cells':base64.b64encode(G.CELLS.astype(np.uint16).tobytes()).decode(),'ncol':int(G.M5.shape[1]),'lat0':50.0,'lon0':-125.0,'step':0.5,
+out={'fine':fine,'nor':nor_count,'normal_day0':normal_day0,'score':score,'cells':base64.b64encode(G.CELLS.astype(np.uint16).tobytes()).decode(),'ncol':int(G.M5.shape[1]),'lat0':50.0,'lon0':-125.0,'step':0.5,
      'days':[str(d) for d in days],'win':{k:[str(a),str(b)] for k,(a,b) in win.items()},'months':months,'seasons':seasons,'enso_seasons':enso_seasons,'enso_note':enso_note,'nhc_active':nhc_active,'tc':json.load(open(GD+'tcm.json')) if os.path.exists(GD+'tcm.json') else [],'layers':L,'src':S,'run':str(run),'hrrr':(str(pred['hrrr']) if pred is not None and 'hrrr' in pred.files else ''),'built':dt.datetime.utcnow().strftime('%Y-%m-%dT%H:%MZ'),'names':[n.replace(' County, LA',' Parish, LA') for n in json.load(open('/home/claude/grid/cell_names.json'))]}
 json.dump(out,open(out_path,'w'),separators=(',',':'))
 print('layers',len(L),'bytes',os.path.getsize(out_path))
