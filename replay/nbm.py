@@ -18,7 +18,9 @@ def agg(x):
 def field(url,s,e):
     h=eccodes.codes_new_from_message(g.get(url,(s,e if e is not None else '')))
     if CM is None: setup(h)
-    eccodes.codes_set(h,'missingValue',9999); x=eccodes.codes_get_values(h); eccodes.codes_release(h); return agg(x)
+    eccodes.codes_set(h,'missingValue',9999); x=eccodes.codes_get_values(h)
+    if eccodes.codes_get(h,'alternativeRowScanning'): x=x.reshape(-1,eccodes.codes_get(h,'Nx')).copy(); x[1::2]=x[1::2,::-1]; x=x.ravel()      # every other row is stored right to left
+    eccodes.codes_release(h); return agg(x)
 def day(d,cyc=7):
     out=np.full((2,G.NC,len(NAMES)),np.nan,np.float32)
     for L,f1 in((0,29),(1,53)):

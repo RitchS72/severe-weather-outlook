@@ -7,6 +7,7 @@ import gridfeat as G,gefsfeat as g
 from concurrent.futures import ThreadPoolExecutor
 def val(url,s,e,full=False):
     h=eccodes.codes_new_from_message(g.get(url,(s,e if e is not None else ''))); a=eccodes.codes_get_values(h)
+    if eccodes.codes_get(h,'alternativeRowScanning'): a=a.reshape(-1,eccodes.codes_get(h,'Nx')).copy(); a[1::2]=a[1::2,::-1]; a=a.ravel()      # every other row is stored right to left
     if full: r=(a,h); return r
     a=a.reshape(eccodes.codes_get(h,'Nj'),eccodes.codes_get(h,'Ni')); eccodes.codes_release(h); return a
 NM=None
@@ -14,8 +15,9 @@ def nbm_map(h):
     global NM
     la,lo=eccodes.codes_get_array(h,'latitudes'),(eccodes.codes_get_array(h,'longitudes')+180)%360-180; r=np.round((50-la)/.5).astype(int); c=np.round((lo+125)/.5).astype(int)
     ok=(r>=0)&(r<G.M5.shape[0])&(c>=0)&(c<G.M5.shape[1]); ix=-np.ones(G.M5.size,int); ix[G.CELLS]=np.arange(G.NC); NM=np.full(la.shape,-1); NM[ok]=ix[r[ok]*G.M5.shape[1]+c[ok]]
-def temp(d):
-    ymd=d.strftime('%Y%m%d'); MEM=['c00']+[f'p{i:02d}' for i in range(1,11)]; K=10
+def nbt(d): return temp(d,0)
+def temp(d,gefs=1):
+    ymd=d.strftime('%Y%m%d'); MEM=(['c00']+[f'p{i:02d}' for i in range(1,11)]) if gefs else []; K=10
     nd={'tmax':sorted({f for L in range(1,K+1) for f in(24*L-6,24*L)}),'tmin':sorted({f for L in range(1,K+1) for f in(max(6,24*L-18),max(12,24*L-12))})}; LV={'tmax':'TMAX','tmin':'TMIN'}
     def job(a):
         m,f=a; b=f'{g.LIVE}/gefs.{ymd}/00/atmos/pgrb2sp25/ge{m}.t00z.pgrb2s.0p25.f{f:03d}'; t=g.get(b+'.idx'); o={}
@@ -47,6 +49,7 @@ def temp(d):
     with ThreadPoolExecutor(3) as ex:
         for (k,i),v in [first]+list(ex.map(nj,J[1:])):
             if v is not None: nb[k][i]=v
+    if not gefs: return dict(bx=nb['tmax'],bn=nb['tmin'])
     return dict(gx=np.nanmean(out['tmax'],0).astype(np.float32),gn=np.nanmean(out['tmin'],0).astype(np.float32),gxs=np.nanstd(out['tmax'],0).astype(np.float16),gns=np.nanstd(out['tmin'],0).astype(np.float16),bx=nb['tmax'],bn=nb['tmin'])
 E_=(52,24,-93,-55)      # lat north, south, lon west, east
 def nor(d):
