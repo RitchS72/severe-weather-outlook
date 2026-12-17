@@ -60,3 +60,9 @@ Update 2026-12-17 (analog years, final form): Looking Ahead, Show: Outlook / Sho
 Update 2026-12-17 (compare years): analog views have year buttons: All 5 years / Side by side / each year. One tornado month shows the actual tracks (torn_tracks.npz, SPC 1950-2025, one row per tornado);
  other types show that year's month against the usual on a wider scale (Y1 in the template). Side by side (showCmp, #cmp) draws the 5 years on one scale, and a tapped spot is read on all 5 at once.
  analog_live.py sends the single years in 'yl' and the tornado tracks in 'tracks'. Add the finished year to torn_tracks.npz each spring when SPC posts it.
+Update 2026-12-17 (monthly rain and snow outlook): Monthly and Looking Ahead showed the 1991-2020 average for rain and snow; long_range.py now moves the months where testing beat that average.
+ Rain Jan Feb Mar Nov Dec: El Nino effect x0.5 (1952-2026, years near the target left out: squared error -1% to -3%, strong El Nino winters -2% to -4%, but 2011-2026 strong winters by themselves were worse than average).
+ Rain Apr May Jul Oct: NOAA's issued NMME blend x0.4 (185 real forecasts 2011-2026: -2% to -3%). Snow Feb Mar Nov x0.6, Dec x0.4: El Nino effect (-1% to -4%).
+ Not used because it did not help: NMME for snow or winter rain, a newer 10-20 year average, El Nino for Apr-Oct rain, anything for January snow or June, August, September rain.
+ Heavy rain and flash flood odds move with the month's rain share (flash flood error -0.2%). Other storm types in these tabs are still long-term odds: nothing tested beats them a month or more ahead.
+ Settings: longrange.npz.

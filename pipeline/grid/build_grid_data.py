@@ -122,10 +122,12 @@ if SA is not None:
         q=SA['p'][i]
         if np.isfinite(q).all(): L[f'day{i}']['snow_in']=encs(q[2],5); S[f'day{i}']['snow_in']='snow'; snow_rng[f'day{i}']=[encs(q[0],5),encs(q[4],5)]
     if np.isfinite(SA['week']).all(): L['wk1']['snow_in']=encs(SA['week'],2); S['wk1']['snow_in']='snow'
+LR=np.load('/home/claude/grid/long_range.npz') if os.path.exists('/home/claude/grid/long_range.npz') else {}      # months with a tested outlook: share of the usual amount
+def lr(kind,k): return (LR[f'{kind}_{k}'].astype(np.float32),str(LR[f'rsrc_{k}']) if kind=='rain' else 'lr_en') if f'{kind}_{k}' in LR else (1.,None)
 def snorm(dd): return np.sum([SNN[d.month-1]/calendar.monthrange(d.year,d.month)[1] for d in dd],0)
 for w,(a_,b_) in win.items():
     if w!='wk1': L[w]['snow_in']=encs(snorm(rng(a_,b_)),2); S[w]['snow_in']='snow_norm'
-for a_,b_ in mons: k=a_.strftime('%b%Y'); L[k]['snow_in']=encs(snorm(rng(a_,b_)),2); S[k]['snow_in']='snow_norm'
+for a_,b_ in mons: k=a_.strftime('%b%Y'); f_,c_=lr('snow',k); L[k]['snow_in']=encs(snorm(rng(a_,b_))*f_,2); S[k]['snow_in']=c_ or 'snow_norm'
 for k,(a_,b_) in seas.items(): L[k]['snow_in']=encs(snorm(rng(a_,b_)),2); S[k]['snow_in']='snow_norm'
 for mi in range(12): L[f'n{mi}']['snow_in']=encs(SNN[mi],2); S[f'n{mi}']['snow_in']='snow_norm'
 # ---------- Rain: expected inches, heavy rain (2 in+), flash flooding ----------
@@ -141,7 +143,7 @@ if RA is not None:
 def rnorm(dd): return np.sum([RNN[d.month-1]/calendar.monthrange(d.year,d.month)[1] for d in dd],0)
 for w,(a_,b_) in win.items():
     if w!='wk1': L[w]['rain_in']=encs(rnorm(rng(a_,b_)),5); S[w]['rain_in']='rain_norm'
-for a_,b_ in mons: k=a_.strftime('%b%Y'); L[k]['rain_in']=encs(rnorm(rng(a_,b_)),5); S[k]['rain_in']='rain_norm'
+for a_,b_ in mons: k=a_.strftime('%b%Y'); f_,c_=lr('rain',k); L[k]['rain_in']=encs(rnorm(rng(a_,b_))*f_,5); S[k]['rain_in']=c_ or 'rain_norm'
 for mi in range(12): L[f'n{mi}']['rain_in']=encs(RNN[mi],5); S[f'n{mi}']['rain_in']='rain_norm'
 for n,key,cl_,sn_ in(('rain_heavy','heavy',HVC,'norm_rain'),('flash','flash',FFC,'normal')):
     cq=lambda dd:1-np.prod(1-np.stack([cl_[min(d.timetuple().tm_yday,366)-1] for d in dd]),0)
@@ -151,7 +153,7 @@ for n,key,cl_,sn_ in(('rain_heavy','heavy',HVC,'norm_rain'),('flash','flash',FFC
         on=i<7 and np.isfinite(q[i]).all(); L[f'day{i}'][n]=encp(q[i] if on else cq([d])); S[f'day{i}'][n]='rain' if on else 'normal_fc'
     for w,(a_,b_) in win.items():
         on=w=='wk1' and np.isfinite(q).all(); L[w][n]=encp(1-np.prod(1-q,0) if on else cq(rng(a_,b_))); S[w][n]='rain' if on else 'normal_fc' if w!='wk34' else sn_
-    for a_,b_ in mons: k=a_.strftime('%b%Y'); L[k][n]=encp(cq(rng(a_,b_))); S[k][n]=sn_
+    for a_,b_ in mons: k=a_.strftime('%b%Y'); f_,c_=lr('rain',k); L[k][n]=encp(1-(1-cq(rng(a_,b_)))**f_); S[k][n]=c_ or sn_      # odds move with the month's rain
     for mi in range(12):
         md=rng(dt.date(2023,mi+1,1),dt.date(2023,mi+1,calendar.monthrange(2023,mi+1)[1])); L[f'n{mi}'][n]=encn(np.sum([cl_[d.timetuple().tm_yday-1] for d in md],0)); S[f'n{mi}'][n]=sn_
 # ---------- Tropical storms, NHC live wind chances, El Nino / La Nina ----------
@@ -235,5 +237,6 @@ out={'rain':rain_rng,'snow':snow_rng,'fine':fine,'nor':nor_count,'normal_day0':n
      'days':[str(d) for d in days],'win':{k:[str(a),str(b)] for k,(a,b) in win.items()},'months':months[:4],'ahead':months,'enso_seasons':enso_seasons,'enso_note':enso_note,'nhc_active':nhc_active,'tc':json.load(open(GD+'tcm.json')) if os.path.exists(GD+'tcm.json') else [],'layers':L,'src':S,'run':str(run),'hrrr':(str(pred['hrrr']) if pred is not None and 'hrrr' in pred.files else ''),'built':dt.datetime.utcnow().strftime('%Y-%m-%dT%H:%MZ'),'names':[n.replace(' County, LA',' Parish, LA') for n in json.load(open('/home/claude/grid/cell_names.json'))]}
 _a='/home/claude/grid/analog.json'      # analog years, remade every update by analog_live.py
 if os.path.exists(_a): out['analog']=json.load(open(_a))
+out['lrr']={k:{t:b64(np.clip(np.round(lr(w,k)[0]*100),0,255)) for w,t in(('rain','rain_in'),('snow','snow_in')) if lr(w,k)[1]} for k,_ in months}      # outlook as % of the usual
 json.dump(out,open(out_path,'w'),separators=(',',':'))
 print('layers',len(L),'bytes',os.path.getsize(out_path))
