@@ -48,11 +48,12 @@ Update 2026-12-17 (rain): grid/rain_amount.py gives expected inches (rain_in), c
  Learned from 503 forecasts, Nov 2022-Dec 2026, against Stage IV rain (Iowa State archive) and NCEI flash flood reports (through Aug 2026); years left out for testing.
  Beat the National Blend's rain and WPC's Excessive Rainfall Outlook on every day tested. Flash flood odds above 15% are damped from day 3 on.
  "Seasonal" is now "Looking Ahead": the next 12 months one at a time (GR.ahead). Seasons DJF/MAM/JJA/SON are no longer sent to the page.
-Update 2026-12-17 (analog years, corrected the same day): Looking Ahead has Show: Outlook / Analog years.
- STORM, RAIN, TEMPERATURE maps: grid/analog.json, for 2027: the 10 past falls closest to fall 2026 (El Nino x2, PDO x1, Atlantic x1, QBO x0.5); following year's total against the usual, the usual being a
- straight line through the 17 years either side. Strict test (analogs 8+ years away, year-to-year changes only, 1966-2025): no dependable edge for tornadoes, EF2+, hail or wind;
- slight for spring and fall rain and highs, fall lows. A first version called wind and hail "some edge": that came from growth in storm reports (picking simply the nearest years scored higher still).
- HURRICANES: hurr_analog.py runs every update. Fall match = El Nino only; from June = Mar-May El Nino + Atlantic; from August = Jun-Jul. Number = last-20-season mean x (1 + half the analog lean).
- Run as live on 1970-2025, squared error against the 20-season mean: named storms -15% (fall) / -22% (spring); hurricanes -7% / -19%; major -4% / -8%; US hits +1% / -8% / -2% (summer). Storm paths by location: about no skill, shown as history.
- Scores and storm history are in hurr_hist.json (add each finished season every December, and rebuild analog.json).
+Update 2026-12-17 (analog years, final form): Looking Ahead, Show: Outlook / Short-term analog years (3-month) / Long-term analog years (12-month). analog_live.py runs every update.
+ Match = the 5 past years (1950 on) whose ocean temperature map, 45S-60N, looks most like this year's (NOAA ERSST v5; each month against the same month in the 30 years before, minus the ocean-wide mean).
+ Same idea as Tropical Tidbits' SST analogs (30-day, since 1966): 4 of their 5 years on 17 Dec 2026 are in the 3-month list. New months are fetched from NCEI by the script.
+ Short covers the next 4 months, long the next 13; hurricanes use the next season (years after the match until December, then same-year from January to July readings).
+ Tested 1970-2025 with analogs 8+ years away: hurricane counts beat the 20-season mean (named -13% squared error from a Nov short match, -15% to -23% by June). Five years score about the same as ten.
+ Other types: a very small edge for rain and temperature in winter, spring and fall, and spring wind (short); none for tornadoes, EF2+, hail. Shown as history; "History only" note where there is no edge.
+ An earlier version called wind and hail "some edge": that came from growth in storm reports.
+ Files: sst4.npz (ocean maps 1920 on), analog_months.npz (monthly storm days, rain, temperature), analog_hist.json (seasons, storm paths, year facts, scores). Each December add the finished year (LASTY).
  None of this feeds the forecasts. Rain uses NBM's 00Z run until the 06Z run is complete (about 13:45Z).

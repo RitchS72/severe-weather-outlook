@@ -460,42 +460,47 @@ function officialLegend(label){
   if(/hazards/i.test(label)) return legend([['#d7301f','Heat'],['#2166ac','Cold'],['#7b3294','High wind'],['#2e9d57','Flooding'],['#1f78b4','Heavy rain'],['#00bcd4','Heavy snow'],['#e377c2','Ice'],['#e0632b','Severe storms'],['#8c510a','Wildfire / drought']],'Hazard type');
   return '';
 }
-// ---------- analog years: what the past years most like this one did (history, with how well the method has tested) ----------
+// ---------- analog years: the 5 past years whose ocean temperature map looks most like this year's, and what came after ----------
 const ANP=['#2166ac','#67a9cf','#c3dcea','#e4e6e8','#fbd3bb','#ef8a62','#b2182b'], ANR=['#8c510a','#cf9a4a','#ecd9ae','#e4e6e8','#bfe3cf','#5ab48a','#01665e'];
-const ANT={slight:['none','Very small edge','In a 60-year test, analog years were only barely better than the plain average for this type and season.'],none:['none','No edge','In a 60-year test, analog years were no better than the plain average for this type and season. Treat this map as history only.']};
-function showAnalog(k,m,lab){
-  const A=GR.analog, mo=MON.findIndex(n=>lab.startsWith(n)), key=k, L0=m.endsWith(String(A.year))?A.layers[key]?.[mo+1]:null;
-  const yrs=`<p class="note"><b>Falls most like ${A.fall}, closest first:</b><br>${A.years.map(y=>y[0]).join(', ')}</p><p class="note">Matched on El Niño, the North Pacific (PDO), Atlantic warmth and the high-altitude tropical winds (QBO), September to November.</p>`;
-  $('status').style.display='none';
-  if(!L0){ clear(); clearGrid(); $('leg').innerHTML=`<p class="note">${A.layers[key]?`Analog years cover ${A.year} only.`:'Analog years are made for tornadoes, EF2+ tornadoes, hail, damaging wind, rain, temperature, hurricanes and tropical storms. Pick one of those under Storm Type.'}</p>`+yrs; $('src').textContent=''; return }
-  const t=k.startsWith('tm'), n=A.n[key], raw=b64(L0[0]), up=b64(L0[1]), vals=Array.from(raw,x=>t?(x-120)/10:x===255?100:x*2), col=k==='rain_in'?ANR:ANP, T=t?[-999,-2.5,-1.5,-.5,.5,1.5,2.5]:[-999,60,75,90,110,125,150];
+const anTbl=(head,rows)=>{const c=(t,v,i)=>`<${t} style="text-align:${i?'right':'left'};padding:4px ${i?'4px':'4px 4px 0'}">${v}</${t}>`; return `<table style="width:100%;border-collapse:collapse;font-size:13px;margin:6px 0"><tr>${head.map((x,i)=>c('th',x,i)).join('')}</tr>${rows.map(r=>`<tr style="border-top:1px solid var(--line)">${r.map((x,i)=>c('td',x,i)).join('')}</tr>`).join('')}</table>`};
+const anSpan=A=>A===GR.analog.short?`${A.span} ocean temperatures`:`the last 12 months of ocean temperatures`;
+const anFacts=ys=>`<details><summary>What happened in those years</summary>${ys.map(y=>{const f=GR.analog.facts[y], s=GR.analog.storms[y], us=(s||[]).filter(x=>x[2]).map(x=>esc(x[0])); return f?`<p class="note" style="margin:8px 0"><b style="color:var(--ink)">${y}</b><br>${f.map(esc).join('<br>')}${s?`<br>US hurricane hits: ${us.length?us.join(', '):'none'}.`:''}</p>`:''}).join('')}</details>`;
+let anCell=null;
+function anGrid(b){ // quarter-size map -> every square
+  const S=anCell||(()=>{const u=atob(GR.analog.sub), n=u.length/2, at=new Map(); for(let i=0;i<n;i++) at.set(CELLS[u.charCodeAt(2*i)|u.charCodeAt(2*i+1)<<8],i);
+    const pts=[...at].map(([k,i])=>[Math.floor(k/GR.ncol),k%GR.ncol,i]);
+    return anCell=CELLS.map(k=>{const r=Math.floor(k/GR.ncol), c=k%GR.ncol, o=[]; for(const y of r%2?[r-1,r+1]:[r]) for(const x of c%2?[c-1,c+1]:[c]){const i=at.get(y*GR.ncol+x); if(i!=null) o.push(i)}
+      if(!o.length){let best=1e9,bi=0; for(const [y,x,i] of pts){const d=(y-r)**2+(x-c)**2; if(d<best){best=d;bi=i}} o.push(bi)} return o})})();
+  const v=b64(b); return S.map(o=>{let t=0,n=0; for(const i of o) if(v[i]!==255){t+=v[i];n++} return n>=o.length/2?t/n:255}) }
+function showAnalog(k,A,m,lab){
+  const L0=A.layers[k]?.[m]; $('status').style.display='none';
+  if(!L0){ clear(); clearGrid(); $('leg').innerHTML=`<p class="note">Analog years are made for tornadoes, EF2+ tornadoes, hail, damaging wind, rain, temperature, hurricanes and tropical storms. Pick one of those under Storm Type.</p>`; $('src').textContent=''; return }
+  const t=k.startsWith('tm'), n=L0[2], raw=anGrid(L0[0]), up=anGrid(L0[1]), mon=lab.split(' ')[0], vals=raw.map(x=>t?(x-120)/10:x===255?100:x*2), col=k==='rain_in'?ANR:ANP, T=t?[-999,-2.5,-1.5,-.5,.5,1.5,2.5]:[-999,60,75,90,110,125,150];
   const c=v=>{let q=col[0]; T.forEach((x,i)=>{if(v>=x) q=col[i]}); return q}; c.bins=T.map((x,i)=>[x,col[i]]);
   const w=t?(k==='tmax'?'highs':'lows'):k==='rain_in'?'rain and snow water':({torn:'tornado days',torn_ef2plus:'EF2+ tornado days',hail:'hail days',wind:'damaging wind days'})[k];
-  drawGrid(vals,c,(v,i)=>{ if(!t&&raw[i]===255) return `Too few ${w} here in ${lab.split(' ')[0]} to compare`; const d=Math.abs(v);
-    return (t?`<b>${d<.5?'Near the usual':`${d.toFixed(1)}°F ${v>0?'warmer':'cooler'} than usual`}</b>`:`<b>About ${Math.round(v)}% of the usual</b>`)+`<br>${up[i]} of ${n} analog years were ${t?'warmer':'above average'}` });
-  const z=A.trust[key][mo+1], S=ANT[z];
-  $('leg').innerHTML=legend((t?['2.5°F or more cooler','1.5–2.5°F cooler','0.5–1.5°F cooler','Near the usual','0.5–1.5°F warmer','1.5–2.5°F warmer','2.5°F or more warmer']:['Under 60% of the usual','60–75%','75–90%','Near the usual (90–110%)','110–125%','125–150%','Over 150% of the usual']).map((x,i)=>[col[i],x]),`What ${lab.split(' ')[0]} was like after those falls: ${w}`)
-    +(t||k==='rain_in'?'':'<p class="note">Gray also covers places with too few to compare.</p>')+`<div class="skill ${S[0]}"><b>${S[1]}.</b> ${S[2]}</div>`+yrs;
-  $('src').textContent=`Source: NOAA storm, rain and temperature records, ${n} past years. History, not a forecast` }
-// hurricane seasons that followed the closest years: counts, how well the counts have tested, and every storm's path
+  drawGrid(vals,c,(v,i)=>{ if(!t&&raw[i]===255) return `Too few ${w} here in ${mon} to compare`; const d=Math.abs(v);
+    return (t?`<b>${d<.5?'Near the usual':`${d.toFixed(1)}°F ${v>0?'warmer':'cooler'} than usual`}</b>`:`<b>About ${Math.round(v)}% of the usual</b>`)+`<br>${Math.round(up[i])} of ${n} analog years were ${t?'warmer':'above average'}` });
+  const yr=A.next, deg=v=>Math.abs(v)<.05?'0.0°F':`${v>0?'+':'−'}${Math.abs(v).toFixed(1)}°F`, my=y=>y+yr, tgt=+m.slice(3)-(+A.end.slice(0,4));
+  $('leg').innerHTML=legend((t?['2.5°F or more cooler','1.5–2.5°F cooler','0.5–1.5°F cooler','Near the usual','0.5–1.5°F warmer','1.5–2.5°F warmer','2.5°F or more warmer']:['Under 60% of the usual','60–75%','75–90%','Near the usual (90–110%)','110–125%','125–150%','Over 150% of the usual']).map((x,i)=>[col[i],x]),`${mon} after the 5 closest years: ${w}`)
+    +(A.trust[k][m]==='none'?`<p class="note">History only. For this type and season, analog years have not beaten the plain average.</p>`:'')
+    +anTbl(['Match','Alike',`${mon}, US`],A.years.map(([y,p])=>{const q=A.nat[k][m].find(x=>x[0]===y); return [String(y),p+'%',q&&q[1]!=null?`${y+tgt}: ${t?deg(q[1]):q[1]+'%'}`:'–']}))
+    +`<p class="note">Matched on ${anSpan(A)}. The last column is the whole country against the usual.</p>`+anFacts(A.years.map(([y])=>my(y)));
+  $('src').textContent='Source: NOAA ocean, storm, rain and temperature records. History, not a forecast' }
 const HAC=k=>k>=137?'#c51b7d':k>=113?'#d7191c':k>=96?'#f46d43':k>=64?'#f5a623':k>=34?'#2b83ba':'#9aa7ad';
 let haView=null; function haHome(){ if(haView){map.setView(haView[0],haView[1],{animate:false}); haView=null} }
-function showHAnalog(k,yr){
-  const A=GR.hanalog, hu=k==='hurricane', ys=yr==='all'?A.years:[+yr]; req++; clear(); clearGrid(); $('status').style.display='none';
+function showHAnalog(k,A0,yr){
+  const A=A0.hur, ST=GR.analog.storms, hu=k==='hurricane', Y=A.match.map(x=>x[1]), ys=yr==='all'?Y:[+yr]; req++; clear(); clearGrid(); $('status').style.display='none';
   if(!haView){ haView=[map.getCenter(),map.getZoom()]; tcFit(L.latLngBounds([[14,-98],[47,-56]])) }
   const grp=L.layerGroup(), many=ys.length>1; let n=0;
-  ys.forEach(y=>A.storms[y].forEach(([name,w,us,p])=>{ if(hu&&w<64) return; n++; const ll=p.map(q=>[q[0]/10,q[1]/10]);
-    for(let i=0;i<ll.length-1;){ const c=HAC(p[i][2]); let j=i+1; while(j<ll.length-1&&HAC(p[j][2])===c) j++; L.polyline(ll.slice(i,j+1),{pane:'top',renderer:haR,color:c,weight:many?1.8:3.2,opacity:many?.75:.95,interactive:false}).addTo(grp); i=j }
+  ys.forEach(y=>ST[y].forEach(([name,w,us,p])=>{ if(hu&&w<64) return; n++; const ll=p.map(q=>[q[0]/10,q[1]/10]);
+    for(let i=0;i<ll.length-1;){ const c=HAC(p[i][2]); let j=i+1; while(j<ll.length-1&&HAC(p[j][2])===c) j++; L.polyline(ll.slice(i,j+1),{pane:'top',renderer:haR,color:c,weight:many?2:3.2,opacity:many?.8:.95,interactive:false}).addTo(grp); i=j }
     L.polyline(ll,{pane:'top',renderer:haR,color:'#000',weight:12,opacity:0}).bindTooltip(`<b>${esc(name==='Unnamed'?'Unnamed storm':name)} ${y}</b><br>Peak winds ${mph(w)} mph (${w>=64?tcCat(w):'tropical storm'})${us?'<br>Hit the US as a hurricane':''}`,{sticky:true}).addTo(grp) }));
-  overlay=grp.addTo(map);
-  const N=[['named','Named storms'],['hurr','Hurricanes'],['major','Major hurricanes'],['us','US hurricane hits']], ED={some:'some edge',slight:'small edge',none:'no edge'}, w0={fall:'El Niño last fall',spring:'El Niño and Atlantic water temperature, March to May',summer:'El Niño and Atlantic water temperature, June and July'}[A.stage];
-  const f1=v=>String(Math.round(v)), td='style="text-align:right;padding:3px 4px"', tl='style="text-align:left;padding:3px 4px 3px 0"';
-  $('leg').innerHTML=`<div class="legend"><b>${A.season} hurricane season, from analog years</b></div><table style="width:100%;border-collapse:collapse;font-size:13px"><tr><th ${tl}></th><th ${td}>Analog estimate</th><th ${td}>Usual</th><th ${td}>In testing</th></tr>${N.map(([q,t])=>{const e=A.est[q]; return `<tr style="border-top:1px solid var(--line)"><td ${tl}>${t}</td><td ${td}>${e[4]==='none'?'–':`<b>${e[0].toFixed(1)}</b> (${f1(e[1])}–${f1(e[2])})`}</td><td ${td}>${e[3].toFixed(1)}</td><td ${td}>${ED[e[4]]}</td></tr>`}).join('')}</table>`
-    +`<p class="note">In parentheses: the range that should hold about 8 times in 10. Usual is the last 20 seasons.${A.stage==='fall'?' This early match uses El Niño only. It re-matches with spring readings in June, when analog years have tested better.':''}</p>`
-    +`<div class="skill none"><b>Paths are history.</b> Analog years say something about how busy a season is. In testing they said little about where storms will go.</div>`
-    +legend([['#9aa7ad','Weaker, or no longer tropical'],['#2b83ba','Tropical storm'],['#f5a623','Category 1–2'],['#f46d43','Category 3'],['#d7191c','Category 4'],['#c51b7d','Category 5']],`${n} ${hu?'hurricanes':'storms'}, ${many?'all 10 seasons':yr}`)
-    +`<table style="width:100%;border-collapse:collapse;font-size:13px"><tr><th ${tl}>Season</th><th ${td}>Named</th><th ${td}>Hurr.</th><th ${td}>Major</th><th ${td}>US hits</th></tr>${A.years.map(y=>`<tr style="border-top:1px solid var(--line)${String(y)===yr?';font-weight:700':''}"><td ${tl}>${y}</td>${A.seasons[y].map(v=>`<td ${td}>${v}</td>`).join('')}</tr>`).join('')}</table><p class="note">Closest match first. Matched on ${w0}.</p>`;
-  $('src').textContent='Source: NOAA National Hurricane Center storm history, 1950–2025' }
+  overlay=grp.addTo(map); const same=A.match.every(([a,b])=>a===b), f1=v=>String(Math.round(v)), e=A.est;
+  $('leg').innerHTML=`<div class="legend"><b>${A.season} hurricane season</b></div>`+anTbl(['','Estimate','Likely range','Usual'],[['named','Named storms'],['hurr','Hurricanes'],['major','Major hurricanes'],['us','US hurricane hits']].map(([q,t])=>[t,`<b>${e[q][0].toFixed(1)}</b>`,`${f1(e[q][1])}–${f1(e[q][2])}`,e[q][3].toFixed(1)]))
+    +legend([['#9aa7ad','Weaker, or no longer tropical'],['#2b83ba','Tropical storm'],['#f5a623','Category 1–2'],['#f46d43','Category 3'],['#d7191c','Category 4'],['#c51b7d','Category 5']],`Past paths: ${n} ${hu?'hurricanes':'storms'}, ${many?'all 5 seasons':yr}`)
+    +anTbl([same?'Season':'Match → season','Named','Hurr.','Major','US hits'],A.match.map(([a,b])=>[`${String(b)===yr?'<b>':''}${same?b:a+' → '+b}${String(b)===yr?'</b>':''}`,...A.seasons[b].map(String)]))
+    +`<p class="note">Closest match first, on ${anSpan(A0)}.</p>`+anFacts(Y);
+  $('src').textContent='Source: NOAA ocean temperatures and National Hurricane Center storm history' }
 const haR=L.canvas({padding:.3,pane:'top',tolerance:4});
 function panel(ctlHtml,items){
   $('side').innerHTML=`<div class="ctl">${ctlHtml}${/id="hf?"/.test(ctlHtml)?surgeCtl(items&&items.some(x=>/surge flooding \(live\)/.test(x[0]))):''}</div><div id="leg"></div><div id="tilt"></div><div class="src" id="src"></div>${items?`<details><summary>NOAA official forecasts (live)</summary>${radioList('o',items.map(([n,f])=>[n,()=>{$('src').textContent='Source: NOAA (live)'; $('leg').innerHTML=officialLegend(n); $('tilt').innerHTML=''; clearGrid(); f()}]),it=>it[1](), -1)}</details>`:''}`;
@@ -676,9 +681,13 @@ const TABS={
  monthly(){ const M=GR.months.map(([k,lab])=>[k,lab]);
    panel(typeCtl()+sel('m','Month',M), MONTHLY_ITEMS);
    wire(['h','m'],()=>{const k=$('h').value,m=$('m').value; const t=k.startsWith('tm'); showGrid(k,m,t?'t':'win',(t?(k==='tmax'?'Expected average high':'Expected average low'):'Chance of at least one day within 25 miles')+', '+M.find(x=>x[0]===m)[1])}) },
- seasonal(){ const M=GR.ahead, AN=GR.analog, HA=GR.hanalog;
-   panel(typeCtl()+(AN?sel('av','Show',[['fc','Outlook'],['an','Analog years']]):'')+sel('m','Month',M)+(HA?sel('hy','Season',[['all','All 10 seasons']].concat(HA.years.map(y=>[String(y),String(y)]))):''), SEASONAL_ITEMS);
-   wire(['h','av','m','hy'].filter(x=>$(x)),()=>{const k=$('h').value, an=$('av')?.value==='an', ht=an&&HA&&(k==='hurricane'||k==='named_storm'); $('m').parentElement.style.display=ht?'none':''; if($('hy')) $('hy').parentElement.style.display=ht?'':'none'; if(ht) return showHAnalog(k,$('hy').value); haHome(); const hu=!an&&(k==='hurricane'||k==='named_storm'), ms=$('m'), want=M.concat(hu?(GR.enso_seasons||[]):[]); if(ms.options.length!==want.length){const cur=ms.value; ms.innerHTML=want.map(([v,t])=>`<option value="${esc(v)}">${esc(t)}</option>`).join(''); if(want.some(x=>x[0]===cur)) ms.value=cur} const m=ms.value, t=k.startsWith('tm'), lab=want.find(x=>x[0]===m)[1]; if(an) return showAnalog(k,m,lab); showGrid(k,m,t?'t':'win',(t?(k==='tmax'?'Expected average high':'Expected average low'):'Chance of at least one day within 25 miles')+', '+lab)}) },
+ seasonal(){ const M=GR.ahead, AN=GR.analog, HT=k=>k==='hurricane'||k==='named_storm';
+   panel(typeCtl()+(AN?sel('av','Show',[['fc','Outlook'],['short','Short-term analog years (3-month)'],['long','Long-term analog years (12-month)']]):'')+sel('m','Month',M)+(AN?sel('hy','Season',[['all','All 5 seasons']]):''), SEASONAL_ITEMS);
+   const fill=(e,want)=>{ if(e.options.length===want.length&&want.every((x,i)=>e.options[i].value===x[0])) return; const cur=e.value; e.innerHTML=want.map(([v,t])=>`<option value="${esc(v)}">${esc(t)}</option>`).join(''); if(want.some(x=>x[0]===cur)) e.value=cur };
+   wire(['h','av','m','hy'].filter(x=>$(x)),()=>{const k=$('h').value, av=$('av')?.value||'fc', A=av==='fc'?null:AN[av], ht=A&&HT(k); $('m').parentElement.style.display=ht?'none':''; if($('hy')) $('hy').parentElement.style.display=ht?'':'none';
+     if(ht){ fill($('hy'),[['all','All 5 seasons']].concat(A.hur.match.map(([,y])=>[String(y),String(y)]))); return showHAnalog(k,A,$('hy').value) } haHome();
+     const have=A&&A.layers[k]||null, want=A?M.filter(x=>!have||have[x[0]]):M.concat(HT(k)?(GR.enso_seasons||[]):[]), ms=$('m'); fill(ms,want.length?want:M); const m=ms.value, t=k.startsWith('tm'), lab=(want.length?want:M).find(x=>x[0]===m)[1]; if(A) return showAnalog(k,A,m,lab);
+     showGrid(k,m,t?'t':'win',(t?(k==='tmax'?'Expected average high':'Expected average low'):'Chance of at least one day within 25 miles')+', '+lab)}) },
  normal(){ panel(typeCtl()+sel('m','Month',MON.map((n,i)=>['n'+i,n])),SURGE_RISK_ITEMS);
    wire(['h','m'],()=>{const k=$('h').value,m=$('m').value; const t=k.startsWith('tm'); showGrid(k,m,t?'t':'n',(t?(k==='tmax'?'Normal high':'Normal low'):'Average days within 25 miles')+', '+MON[+m.slice(1)])}) }
 };

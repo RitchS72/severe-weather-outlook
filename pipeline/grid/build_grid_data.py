@@ -233,10 +233,7 @@ score=json.load(open('/home/claude/grid/score_log_summary.json')) if _os.path.ex
 for k in('DJF','MAM','JJA','SON'): L.pop(k,None); S.pop(k,None)      # seasons are now shown month by month (Looking Ahead)
 out={'rain':rain_rng,'snow':snow_rng,'fine':fine,'nor':nor_count,'normal_day0':normal_day0,'score':score,'cells':base64.b64encode(G.CELLS.astype(np.uint16).tobytes()).decode(),'ncol':int(G.M5.shape[1]),'lat0':50.0,'lon0':-125.0,'step':0.5,
      'days':[str(d) for d in days],'win':{k:[str(a),str(b)] for k,(a,b) in win.items()},'months':months[:4],'ahead':months,'enso_seasons':enso_seasons,'enso_note':enso_note,'nhc_active':nhc_active,'tc':json.load(open(GD+'tcm.json')) if os.path.exists(GD+'tcm.json') else [],'layers':L,'src':S,'run':str(run),'hrrr':(str(pred['hrrr']) if pred is not None and 'hrrr' in pred.files else ''),'built':dt.datetime.utcnow().strftime('%Y-%m-%dT%H:%MZ'),'names':[n.replace(' County, LA',' Parish, LA') for n in json.load(open('/home/claude/grid/cell_names.json'))]}
-_a='/home/claude/grid/analog.json'      # analog years: history of the past years closest to this fall
-if os.path.exists(_a):
-    _j=json.load(open(_a))
-    if any(k.endswith(str(_j['year'])) for k,_ in months): out['analog']=_j
-if os.path.exists('/home/claude/grid/hurr_analog.json'): out['hanalog']=json.load(open('/home/claude/grid/hurr_analog.json'))
+_a='/home/claude/grid/analog.json'      # analog years, remade every update by analog_live.py
+if os.path.exists(_a): out['analog']=json.load(open(_a))
 json.dump(out,open(out_path,'w'),separators=(',',':'))
 print('layers',len(L),'bytes',os.path.getsize(out_path))

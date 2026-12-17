@@ -50,7 +50,7 @@ jobs:
           cp state/seed/* /home/claude/grid/
           cp cachestate/* /home/claude/grid/ 2>/dev/null || true
           cp state/*.json /home/claude/grid/
-          python -m pip install -q "scikit-learn==1.9.1" "numpy==2.5.3" scipy eccodes requests pyshp matplotlib
+          python -m pip install -q "scikit-learn==1.9.1" "numpy==2.5.3" scipy eccodes requests pyshp matplotlib netCDF4
           sudo ln -sf "$(which python)" /usr/local/bin/python3
 
       - name: Build the map

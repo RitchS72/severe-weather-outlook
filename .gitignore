@@ -1,2 +1,4 @@
 *.pyc
 __pycache__/
+pipeline/grid/analog.json
+m.nc
