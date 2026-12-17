@@ -48,3 +48,8 @@ Update 2026-12-17 (rain): grid/rain_amount.py gives expected inches (rain_in), c
  Learned from 503 forecasts, Nov 2022-Dec 2026, against Stage IV rain (Iowa State archive) and NCEI flash flood reports (through Aug 2026); years left out for testing.
  Beat the National Blend's rain and WPC's Excessive Rainfall Outlook on every day tested. Flash flood odds above 15% are damped from day 3 on.
  "Seasonal" is now "Looking Ahead": the next 12 months one at a time (GR.ahead). Seasons DJF/MAM/JJA/SON are no longer sent to the page.
+Update 2026-12-17 (analog years): Looking Ahead has Show: Outlook / Analog years. grid/analog.json holds, for 2027, the 10 past falls closest to fall 2026
+ (El Nino x2, PDO x1, Atlantic x1, QBO x0.5) and what the next year's months did against the ~35 years around each, smoothed about 200 miles.
+ Tested 1966-2025 with the target and its analogs left out of the averages: correlation 0.22 at best (Jan-Feb wind); most 0.06-0.15; about none for winter temperature, summer tornadoes, December.
+ Labels: some = r>=.13, beats shuffled years 95%, error down >.5%; slight = r>=.07, 95%, error not worse; otherwise none. It is history and does not feed any forecast.
+ Refresh every December with study/analog_years.py. Rain uses NBM's 00Z run until the 06Z run is complete (about 13:45Z).

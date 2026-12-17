@@ -22,10 +22,11 @@ def idx(u):
     t=g.get(u+'.idx')
     if t is None: return []
     I=[l.split(':') for l in t.decode().strip().split('\n')]; return [(p[3],p[4],p[5],':'.join(p[6:]),int(p[1]),int(I[j+1][1])-1 if j+1<len(I) else '') for j,p in enumerate(I)]
-def nbm(day,days=range(7),keys=range(9)):
+def nbm(day,days=range(7),keys=range(9),cyc='06'):
+    """the 06Z run is posted about 13:45Z; the 00Z run (about 07:30Z) has the same 12Z-12Z windows and stands in until then"""
     o=np.full((7,9,2,G.NC),np.nan,np.float32)
     def job(L):
-        f=30+24*L; u=f'{B}/blend.{day:%Y%m%d}/06/qmd/blend.t06z.qmd.f{f:03d}.co.grib2'
+        f=36-int(cyc)+24*L; u=f'{B}/blend.{day:%Y%m%d}/{cyc}/qmd/blend.t{cyc}z.qmd.f{f:03d}.co.grib2'
         for v,l,d,x,s,e in idx(u):
             if v=='APCP' and l=='surface' and d.startswith(f'{f-24}-{f} hour acc'):
                 for k in keys:
@@ -96,8 +97,9 @@ def odds(M,X): return sg((lgt(M[0].predict_proba(X)[:,1])+lgt(M[1].predict_proba
 def main():
     import joblib
     if os.path.exists(OUT): os.remove(OUT)
-    day=dt.date.fromisoformat(str(np.load(GD+'pred.npz',allow_pickle=True)['run'])); A=nbm(day); lag=0
-    if A is None: A=nbm(day-dt.timedelta(1)); lag=1      # this morning's run is not out yet
+    day=dt.date.fromisoformat(str(np.load(GD+'pred.npz',allow_pickle=True)['run'])); lag=0; cyc='06'; A=nbm(day) if idx(f'{B}/blend.{day:%Y%m%d}/06/qmd/blend.t06z.qmd.f174.co.grib2') else None
+    if A is None and idx(f'{B}/blend.{day:%Y%m%d}/00/qmd/blend.t00z.qmd.f180.co.grib2'): cyc='00'; A=nbm(day,cyc='00')
+    if A is None: cyc='06'; A=nbm(day-dt.timedelta(1)); lag=1      # no run from today yet
     if A is None: print('rain amounts: National Blend not available'); return
     MD=joblib.load(GD+'rain_model.pkl'); H,hr=hrrr(day); a3,a10,n=wet_ground(day); E,seen=outlook(day); R=np.full((7,3,G.NC),np.nan,np.float32); HV=np.full((7,G.NC),np.nan,np.float32); FF=HV.copy(); W=np.zeros(G.NC,np.float32); got=0
     for i in range(7):
@@ -107,5 +109,5 @@ def main():
         x=feat(A[L],H if k=='L0' else None,d,Lf,(a3,a10),E[i] if use else None); M=MD[k]; wet=(x[:,4]>=.02)|(x[:,13]>=.1)
         R[i]=np.sort(np.maximum(np.stack([m.predict(x) for m in M['q']]),0),0)*wet; HV[i]=odds(M['heavy'],x); FF[i]=odds(M['flash'],x); W+=np.maximum(M['mean'].predict(x),0)*wet; got+=1
     np.savez(OUT,run=str(day),p=R,heavy=HV,flash=FF,week=W if got==7 else np.full(G.NC,np.nan))
-    f=lambda v,s:[None if np.isnan(x).all() else round(float(x.max())*s,1) for x in v]; print('rain',day,'NBM lag',lag,'HRRR',hr,'ground days',n,'outlooks',seen,'| most expected in',f(R[:,1],1),'| 2in+ odds',f(HV,100),'| flash flood odds',f(FF,100),'| 7-day max',round(float(np.nanmax(W)),1))
+    f=lambda v,s:[None if np.isnan(x).all() else round(float(x.max())*s,1) for x in v]; print('rain',day,'NBM',cyc+'Z lag',lag,'HRRR',hr,'ground days',n,'outlooks',seen,'| most expected in',f(R[:,1],1),'| 2in+ odds',f(HV,100),'| flash flood odds',f(FF,100),'| 7-day max',round(float(np.nanmax(W)),1))
 if __name__=='__main__': main()
