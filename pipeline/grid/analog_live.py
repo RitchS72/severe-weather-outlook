@@ -38,6 +38,11 @@ def match(D,n,last):      # n-month average ending at month index `last`
         b=vec((y-1920)*12+e-1)
         if np.isfinite(b).all(): o.append((float(a@b/np.sqrt((a@a)*(b@b))),y))
     return y0,e,sorted(o,reverse=True)[:5]
+def season(D,V,n,nm,w_,last):      # hurricane season estimate from the pattern in the w_ months ending at `last`
+    e=last%12+1; e2,l2=(e,last) if e>=11 or e<=7 else (7,last-(e-7)); y2,e2,M2=match(D,w_,l2); S_=y2+(e2>=11); off=int(e2>=11); sy=[y+off for _,y in M2]; w2=np.array([max(s,.02) for s,_ in M2]); q=[y-1950 for y in sy]; est={}
+    for j,key in enumerate(KS):
+        v=V[:,j]; near=lambda x:max(np.mean([v[i] for i in range(max(0,x-17),min(n,x+18)) if i not in q]),.1*v.mean()); P=np.average([min(v[x]/near(x),4) for x in q],weights=w2); B=v[-20:].mean(); s=H['scores']['hur'][nm][str(e2)][key]; f=B*(1+.5*(P-1)) if s['tr']!='none' else B; est[key]=[round(float(f),1),round(max(0,float(f+s['lo'])),1),round(float(f+s['hi']),1),round(float(B),1),s['tr']]
+    return S_,M2,off,sy,est
 def build():
     extend(); t0=dt.date.today(); now=min(t0.year*12+t0.month-1,(1920+(len(R)-1)//12)*12+(len(R)-1)%12+1); TK={}; D=depart(R); last=len(R)-1; out={'sub':b64(0*np.zeros(0)),'short':None,'long':None}; V=np.array([H['seasons'][str(y)] for y in range(1950,1950+len(H['seasons']))],float); n=len(V)
     for nm,w_,leads in(('short',3,range(1,5)),('long',12,range(1,14))):
@@ -60,10 +65,10 @@ def build():
                         g=TOR[(TOR[:,0]==1950+x)&(TOR[:,1]==m+1)]; TK[f'{1950+x}-{m+1}']=g[:,2:].tolist()
                 tot=X.mean(1); nb=[float(line(tot[:,None],x,ban,ok,None)[0]) for _,x,_ in xs]; o['nat'][k][lab]=[[y,round(float(tot[x]-b),1) if T else (round(100*float(tot[x])/b) if b>.004 else None)] for (_,x,y),b in zip(xs,nb)]
         # hurricane season: the next one, matched at the latest month tested for it (through July)
-        e2,l2=(e,last) if e>=11 or e<=7 else (7,last-(e-7)); y2,e2,M2=match(D,w_,l2) if l2!=last else (y0,e,M); S_=y2+(e2>=11); off=int(e2>=11); sy=[y+off for _,y in M2]; w2=np.array([max(s,.02) for s,_ in M2]); q=[y-1950 for y in sy]; est={}
-        for j,key in enumerate(KS):
-            v=V[:,j]; near=lambda x:max(np.mean([v[i] for i in range(max(0,x-17),min(n,x+18)) if i not in q]),.1*v.mean()); P=np.average([min(v[x]/near(x),4) for x in q],weights=w2); B=v[-20:].mean(); s=H['scores']['hur'][nm][str(e2)][key]; f=B*(1+.5*(P-1)) if s['tr']!='none' else B; est[key]=[round(float(f),1),round(max(0,float(f+s['lo'])),1),round(float(f+s['hi']),1),round(float(B),1),s['tr']]
+        S_,M2,off,sy,est=season(D,V,n,nm,w_,last)
         o['hur']={'season':S_,'match':[[y,y+off] for _,y in M2],'est':est,'seasons':{str(y):H['seasons'][str(y)] for y in sy}}
+        try: p=season(D,V,n,nm,w_,last-1); o['hur']['prev']={k:v[0] for k,v in p[4].items()} if p[0]==S_ else None      # the same estimate made a month earlier
+        except Exception: o['hur']['prev']=None
         o['next']=int(e>=9); out[nm]=o
     need={y+out[k]['next'] for k in('short','long') for y,_ in out[k]['years']}|{b for k in('short','long') for _,b in out[k]['hur']['match']}; out['facts']={str(y):H['facts'].get(str(y)) for y in sorted(need)}; out['storms']={str(y):H['storms'][str(y)] for k in('short','long') for _,y in out[k]['hur']['match']}
     out['tracks']=TK; out['tst']=TST; out['sub']=base64.b64encode(MZ['sub'].astype(np.uint16).tobytes()).decode(); return out

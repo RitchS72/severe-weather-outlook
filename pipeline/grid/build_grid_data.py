@@ -209,7 +209,7 @@ if EN is not None:
     enso_note=f"Niño 3.4 now {x:+.1f}°C ({st}{', strong' if abs(x)>=1.5 else ''})."
     if x>=1.5: enso_note+=f" After the {len(EH['after_strong']['years'])} past strong El Niño winters, the next hurricane season had La Niña {EH['after_strong']['next'].count('lanina')} times and neutral {EH['after_strong']['next'].count('neutral')} times, never El Niño."
     if 6<=run.month<=10:   # tested: in-season El Nino reading improves rest-of-season US landfall odds
-        f=float(np.clip(np.exp(EH['b']*x),0.5,1.6))
+        f=f_hu=float(np.clip(np.exp(EH['b']*x),0.5,1.6))
         for a,b in mons:
             if 6<=a.month<=11 and a.year==run.year:
                 k=a.strftime('%b%Y')
@@ -234,11 +234,45 @@ normal_day0['named_storm']=encp(CTS[doy(days[0])])
 for h,n in enumerate(XN): normal_day0[n]=encp(CXE[h,doy(days[0])])
 import os as _os
 score=json.load(open('/home/claude/grid/score_log_summary.json')) if _os.path.exists('/home/claude/grid/score_log_summary.json') else {}
+# ---------- An outlook for every month ahead: the types that follow tornadoes, hail, wind, snow and the hurricane season ----------
+LRR={k:{} for k,_ in months}; LRP={k:{} for k,_ in months}; LRW={k:{} for k,_ in months}
+def keep(k,t,r,prev,w):
+    q=lambda v:np.round(np.broadcast_to(np.nan_to_num(np.asarray(v,np.float32),nan=1.),(C.shape[-1],))*100); LRR[k][t]=b64(np.clip(q(r),0,255)); LRW[k][t]=int(w)
+    if prev is not None: LRP[k][t]=b64(np.clip(q(r)-q(prev)+100,0,255))
+def move(k,n,p_,r,src): L[k][n]=encp(1-(1-p_)**np.nan_to_num(r,nan=1.)); S[k][n]=src
+# how storm days follow a month's snowfall, by state, 1996-2026: heavy snow days go with the snow ratio to the power 1.2, blizzards 1.4, ice and lake snow .5, nor'easters .35
+WP=(('snow_days',1.2,lambda dd:clim_p1(6,dd)),('ice_days',.5,lambda dd:clim_p1(7,dd)),('blizzard_days',1.4,lambda dd:clim_p1(8,dd)),('snow_any',.9,lambda dd:climx1(1,dd)),('frzr',.5,lambda dd:climx1(2,dd)),
+    ('noreaster',.35,lambda dd:1-np.prod(1-np.stack([CL2['noreaster'][min(d.timetuple().tm_yday,366)-1] for d in dd]),0)),('lake_snow',.5,lambda dd:1-np.prod(1-np.stack([CL2['lake_snow'][min(d.timetuple().tm_yday,366)-1] for d in dd]),0)))
+AH=None      # hurricane season: the analog years and the El Nino / La Nina forecast, half each
+try:
+    _j=json.load(open(GD+'analog.json')); _h=[_j[q]['hur'] for q in('short','long')]; _r=lambda g:{q:float(np.mean([g(h)[q]/h['est'][q][3] for h in _h])) for q in('us','named')}
+    if _h[0]['season']==_h[1]['season']: AH=(_h[0]['season'],_r(lambda h:{q:h['est'][q][0] for q in('us','named')}),_r(lambda h:h['prev']) if all(h.get('prev') for h in _h) else None)
+except Exception as e: print('no analog season',e)
+for a,b in mons:
+    k=a.strftime('%b%Y'); dd=rng(a,b)
+    for t in('torn','torn_ef2plus','hail','wind'):
+        if f'{t}_{k}' in SL_: keep(k,t,SL_[f'{t}_{k}'],SL_.get(f'prev_{t}_{k}'),SL_[f'w_{t}_{k}'])
+    for n,t,p_ in(('ef3plus','torn_ef2plus',climx1(0,dd)),('hail_2in','hail',clim_p1(HZ.index('hail_2in'),dd)),('wind_65kt','wind',clim_p1(HZ.index('wind_65kt'),dd))):
+        if f'{t}_{k}' in SL_: move(k,n,p_,SL_[f'{t}_{k}'],'lr_sv')
+    if f'rain_{k}' in LR: keep(k,'rain_in',LR[f'rain_{k}'],LR[f'prev_rain_{k}'] if f'prev_rain_{k}' in LR else None,LR[f'w_rain_{k}'])
+    if f'snow_{k}' in LR:
+        r=LR[f'snow_{k}'].astype(np.float32); keep(k,'snow_in',r,LR[f'prev_snow_{k}'] if f'prev_snow_{k}' in LR else None,LR[f'w_snow_{k}'])
+        for n,e,f in WP: move(k,n,f(dd),np.nan_to_num(r,nan=1.)**e,'lr_sn')
+    if 6<=a.month<=11:
+        en=sum(FC[ph]*ratio_cells(ph) for ph in('lanina','neutral','elnino')) if FC and FC.get('use') and FC.get('season')==a.year else None; an=AH if AH and AH[0]==a.year else None
+        for n,p_ in(('hurricane',clim_p1(9,dd)),('named_storm',clim_ts1(dd))):
+            g=lambda v:v['us'] if n=='hurricane' else (v['us']+v['named'])/2
+            if S[k].get(n)=='enso': r,pv=np.full(C.shape[-1],f_hu),None      # this season, under way: the tested El Nino adjustment made above
+            else:
+                q=[x for x in(en,g(an[1]) if an else None) if x is not None]; r=np.broadcast_to(sum(q)/len(q) if q else 1.,(C.shape[-1],)); pv=None
+                if en is None and an and an[2]: pv=g(an[2])
+            if S[k].get(n)!='enso': move(k,n,p_,r,'lr_hu')
+            keep(k,n,r,pv,0)
 for k in('DJF','MAM','JJA','SON'): L.pop(k,None); S.pop(k,None)      # seasons are now shown month by month (Looking Ahead)
 out={'rain':rain_rng,'snow':snow_rng,'fine':fine,'nor':nor_count,'normal_day0':normal_day0,'score':score,'cells':base64.b64encode(G.CELLS.astype(np.uint16).tobytes()).decode(),'ncol':int(G.M5.shape[1]),'lat0':50.0,'lon0':-125.0,'step':0.5,
      'days':[str(d) for d in days],'win':{k:[str(a),str(b)] for k,(a,b) in win.items()},'months':months[:4],'ahead':months,'enso_seasons':enso_seasons,'enso_note':enso_note,'nhc_active':nhc_active,'tc':json.load(open(GD+'tcm.json')) if os.path.exists(GD+'tcm.json') else [],'layers':L,'src':S,'run':str(run),'hrrr':(str(pred['hrrr']) if pred is not None and 'hrrr' in pred.files else ''),'built':dt.datetime.utcnow().strftime('%Y-%m-%dT%H:%MZ'),'names':[n.replace(' County, LA',' Parish, LA') for n in json.load(open('/home/claude/grid/cell_names.json'))]}
 _a='/home/claude/grid/analog.json'      # analog years, remade every update by analog_live.py
 if os.path.exists(_a): out['analog']=json.load(open(_a))
-out['lrr']={k:{t:b64(np.clip(np.round(lr(w,k)[0]*100),0,255)) for w,t in(('rain','rain_in'),('snow','snow_in')) if lr(w,k)[1]}|{t:b64(np.clip(np.round(SL_[f'{t}_{k}']*100),0,255)) for t in HZ if f'{t}_{k}' in SL_} for k,_ in months}      # outlook as % of the usual
+out['lrr'],out['lrp'],out['lrw']=LRR,LRP,LRW      # each month's outlook as % of the usual, its change since a month ago (points + 100), and 1 where the lean is a tested one
 json.dump(out,open(out_path,'w'),separators=(',',':'))
 print('layers',len(L),'bytes',os.path.getsize(out_path))

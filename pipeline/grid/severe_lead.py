@@ -1,6 +1,7 @@
-# Tornado, hail and wind outlook months ahead -> severe_lead_out.npz: for each coming month and type that passed testing, each square's odds against the usual.
+# Tornado, hail and wind outlook for every one of the next 12 months -> severe_lead_out.npz: each square's odds against the usual, w_ = 1 where the lean passed testing, and prev_ = the same made one month earlier.
 # Drivers (last 3 months): 13 ocean areas from NOAA ERSST v5 (El Nino region, Gulf, Caribbean, Gulf Stream, tropical and north Atlantic, Pacific areas, Indian Ocean) and the live pressure / jet stream patterns
-# from CPC (WP = the North Pacific Oscillation aloft, EA, EP-NP, PNA, NAO, AO). Two ridge models (El Nino + Gulf; all 19 drivers) are averaged, half by region and half nationwide, and half of the lean is used.
+# from CPC (WP = the North Pacific Oscillation aloft, EA, EP-NP, PNA, NAO, AO). Two ridge models (El Nino + Gulf; all 19 drivers) are averaged, half by region and half nationwide, and half of the lean is used for the 14 month and type pairs that beat
+# the average (+1.4% together, 1990-2025, no hindsight, up to 6 months ahead). Every other month gets a light lean, 20% of it (December 10%): in the same test those came out about even with the average (+0.06%).
 import sys, re, time, requests, numpy as np, datetime as dt
 GD='/home/claude/grid/'; sys.path.insert(0,GD); import gridfeat as G
 Z=np.load(GD+'severe_lead.npz'); BX=[str(x) for x in Z['boxes']]; KS=['torn','torn_ef2plus','hail','wind']; OC=['Nino34','Gulf','Caribbean','Gulf Stream','Trop N Atl','N Atl cool spot','NE Pacific','SoCal-Baja','NW Pacific','Warm pool','Indian']
@@ -64,10 +65,13 @@ def build(today,X=None):
     if X is None: O,T=oceans(today),patterns(); n=min(len(O),len(T)); X=np.concatenate([O[:n],T[:n]],1)
     last=len(X)-1; out={}; say={}
     for a in range(1,13):
-        t=(today.year-1950)*12+today.month-1+a; L=t-last
-        if not 1<=L<=MAXL: continue
+        t=(today.year-1950)*12+today.month-1+a; m=t%12; lab=f'{dt.date(1950+t//12,m+1,1):%b%Y}'
         for k in KS:
-            if t%12+1 in PASS[k]: v,us=lean(X,k,t//12,t%12,L); out[f'{k}_{dt.date(1950+t//12,t%12+1,1):%b%Y}']=np.clip(np.exp(.5*tomap(v)),.5,1.8).astype(np.float32); say[f'{k} {dt.date(1950+t//12,t%12+1,1):%b%Y}']=[int(round(100*float(np.exp(.5*q)))) for q in list(v)+[us]]
+            for pre,XX in(('',X),('prev_',X[:-1])):
+                L=t-len(XX)+1
+                if L<1 or (pre and a==12): continue
+                ok=m+1 in PASS[k] and L<=MAXL; w=.5 if ok else .1 if m==11 else .2; v,us=lean(XX,k,t//12,m,L); out[f'{pre}{k}_{lab}']=np.clip(np.exp(w*tomap(v)),.5,1.8).astype(np.float32)
+                if not pre: out[f'w_{k}_{lab}']=int(ok); say[f'{k} {lab}'+('*' if ok else '')]=[int(round(100*float(np.exp(w*q)))) for q in list(v)+[us]]
     return last,out,say
 if __name__=='__main__':
-    last,o,say=build(dt.date.today()); np.savez_compressed(GD+'severe_lead_out.npz',**o); print('severe lead: drivers through',f'{1950+last//12}-{last%12+1:02d}','| % of usual: S Plains, N Plains, Midwest, Mid-South, Southeast, Northeast, West, US',say)
+    last,o,say=build(dt.date.today()); np.savez_compressed(GD+'severe_lead_out.npz',**o); print('severe lead: drivers through',f'{1950+last//12}-{last%12+1:02d}','| % of usual (* = tested lean): S Plains, N Plains, Midwest, Mid-South, Southeast, Northeast, West, US',say)

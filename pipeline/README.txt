@@ -71,3 +71,12 @@ Update 2026-12-17 (tornado, hail and wind months ahead): severe_lead.py. Drivers
  Used: tornadoes Feb Mar Jun Jul Oct; EF2+ Feb Mar Apr May Jul Oct; hail Oct; wind Feb Mar; up to 6 months ahead. Leans toward fewer storms were less reliable than leans toward more.
  Knowing the month's jet stream, rain and Gulf temperature would cut error ~18%, so better seasonal model forecasts are the way to do better. NOAA's NMME forecasts of them, corrected, gave +0.7% 1-5 months ahead and +5-7% for the current month (2013 on); not used yet.
  Not used: winter storm, blizzard and ice reports (no better than luck, 1996-2026); ground moisture (no gain over the oceans); NCEP reanalysis pressure/jet maps (same skill, but that file stopped in early 2026).
+
+Dec 17, 2026: an outlook for every month (Monthly and Looking Ahead)
+- Every storm type now has an outlook for each of the next 12 months, and "Change since last month" shows how it moved. The earlier version is remade each run by leaving out the newest month of ocean, pressure and model data (prev_ in long_range.npz and severe_lead_out.npz; lrp in the page).
+- Tested leans (lrw = 1): tornado Feb Mar Jun Jul Oct, EF2+ Feb Mar Apr May Jul Oct, hail Oct, wind Feb Mar, all up to 6 months ahead (+1.4% on 1990-2025 with no hindsight); rain and snow as listed in long_range.py.
+- Light leans (lrw = 0) everywhere else, sized so they do no harm: tornado, hail and wind at 20% (December 10%) scored +0.06%; rain from NOAA seasonal models at 20% scored -0.4% to +1.8% by month; small El Nino effect on rain and snow -0.2% to +0.9%. About even with the average, and the page says so.
+- EF3+ follows EF2+ (fits 1950-2025 EF3+ counts better than no link), 2 in+ hail follows hail, 65+ kt wind follows wind.
+- Winter types follow the month's snow ratio: heavy snow ^1.2, blizzard ^1.4, any winter weather ^.9, ice, freezing rain and lake snow ^.5, nor'easters ^.35 (state storm days 1996-2026 against snowfall). These links are measured; the finished winter odds were not tested month by month.
+- Hurricanes and named storms, June to November: half El Nino / La Nina forecast, half analog years. From June to October the tested in-season El Nino adjustment is used instead for this season's months.
+- Off season (hurricanes Dec-May, snow Jun-Sep) stays at the average.
