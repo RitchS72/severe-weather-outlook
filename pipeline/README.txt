@@ -57,3 +57,6 @@ Update 2026-12-17 (analog years, final form): Looking Ahead, Show: Outlook / Sho
  An earlier version called wind and hail "some edge": that came from growth in storm reports.
  Files: sst4.npz (ocean maps 1920 on), analog_months.npz (monthly storm days, rain, temperature), analog_hist.json (seasons, storm paths, year facts, scores). Each December add the finished year (LASTY).
  None of this feeds the forecasts. Rain uses NBM's 00Z run until the 06Z run is complete (about 13:45Z).
+Update 2026-12-17 (compare years): analog views have year buttons: All 5 years / Side by side / each year. One tornado month shows the actual tracks (torn_tracks.npz, SPC 1950-2025, one row per tornado);
+ other types show that year's month against the usual on a wider scale (Y1 in the template). Side by side (showCmp, #cmp) draws the 5 years on one scale, and a tapped spot is read on all 5 at once.
+ analog_live.py sends the single years in 'yl' and the tornado tracks in 'tracks'. Add the finished year to torn_tracks.npz each spring when SPC posts it.
