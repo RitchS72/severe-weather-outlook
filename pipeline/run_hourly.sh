@@ -51,7 +51,8 @@ timeout 300 python3 severe_lead.py || rm -f severe_lead_out.npz     # tornado, h
 python3 hourly.py || true
 timeout 240 python3 sounding.py || true      # soundings for the Hourly tab (loaded only when a spot is clicked)
 timeout 300 python3 sounding.py daily || true      # one per day at 6 pm Central for the Daily tab
-timeout 480 python3 sounding.py tomorrow || true      # tomorrow every hour, from each new HRRR 48-hour run (every 6 hours)
+timeout 480 python3 sounding.py tomorrow || true
+timeout 240 python3 sst.py || true      # sea temperatures for the hurricane map, once a day (again until weeks 3-4 are in)      # tomorrow every hour, from each new HRRR 48-hour run (every 6 hours)
 python3 selfcheck.py check || true      # monthly: switch off any model layer that has stopped beating the usual
 python3 scorecard.py || rm -f scorecard.json      # this map against SPC on finished days
 RUNDATE=$(python3 -c "import numpy as np; print(np.load('pred.npz',allow_pickle=True)['run'])")

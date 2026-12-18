@@ -71,6 +71,7 @@ details.score{margin:4px 0 10px;font-size:14px}details.score table{border-collap
 #snd{position:absolute;z-index:1001;right:10px;top:10px;width:min(480px,calc(100% - 20px));max-height:calc(100% - 20px);overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;box-shadow:0 4px 14px rgba(0,0,0,.25);display:none;font-size:13px}
 #snd .x{position:absolute;right:6px;top:4px;border:0;background:none;font-size:22px;line-height:1;color:var(--ink);cursor:pointer}
 #snd .sg{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}#snd canvas{max-width:100%;border:1px solid var(--line);border-radius:4px}#snd table{border-collapse:collapse;margin-top:6px}#snd td{padding:1px 6px 1px 0}
+.sstf{background:var(--bg);border:3px solid;border-radius:6px;padding:2px 6px;white-space:nowrap;font-size:13px;box-shadow:0 1px 4px rgba(0,0,0,.35);display:inline-flex;gap:5px;align-items:baseline;transform:translateX(-50%)}.sstf small{color:var(--muted)}
 #hover{position:absolute;z-index:1000;pointer-events:none;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:4px 8px;font-size:13px;display:none;box-shadow:0 2px 6px rgba(0,0,0,.15)}
 #upd.old{background:#ffd98a;color:#3a2600;padding:1px 6px;border-radius:4px;font-weight:600}
 header p:has(.old){opacity:1}
@@ -595,13 +596,13 @@ function sel(id,label,opts){return `<div><label class="lbl" for="${id}">${esc(la
 const PICK={};
 function wire(ids,fn){fn=surgeOr(fn); if($('sv')) ids=ids.concat('sv'); const run=()=>{document.querySelectorAll('#side input[type=radio]').forEach(r=>r.checked=false); $('tilt').innerHTML=''; fn()}; const K=id=>TAB+':'+id; ids.forEach(id=>{const e=$(id); if(!e||e.tagName!=='SELECT'||e.id==='tv'||e.id==='tc') return; const v=PICK[K(id)]; if(v!=null&&[...e.options].some(o=>o.value===v)) e.value=v}); ids.forEach(id=>{if($(id)) $(id).onchange=()=>{if($(id).tagName==='SELECT') PICK[K(id)]=$(id).value; run()}}); run(); $('refresh')&&($('refresh').onclick=()=>run())}
 const MENU=[['Tornadoes','#d7191c',[['torn','All tornadoes'],['torn_ef2plus','EF2+ (strong)'],['ef3plus','EF3+ (violent)']]],
- ['Hurricanes','#e6700d',[['named_storm','Tropical storms and hurricanes'],['hurricane','Hurricanes only'],['surge','Storm surge'],['current','Current Storms']]],
+ ['Hurricanes','#e6700d',[['sst','Sea surface temperature'],['named_storm','Tropical storms and hurricanes'],['hurricane','Hurricanes only'],['surge','Storm surge'],['current','Current Storms']]],
  ['Winter Storms','#7b4fc9',[['snow_in','Snow amount (inches)'],['snow_any','Snow'],['snow_days','Heavy snow'],['blizzard_days','Blizzard'],['noreaster',"Nor'easters"],['lake_snow','Lake-effect snow'],['frzr','Freezing rain'],['ice_days','Ice storm']]],
  ['Rain','#1f9a5a',[['rain_in','Rain (inches)'],['rain_heavy','Heavy rain (2 in or more)'],['flash','Flash flooding']]],
  ['Hail','#1a9641',[['hail','All hail'],['hail_2in','Large hail (2"+)']]],
  ['Wind','#2b83ba',[['wind','Damaging wind'],['wind_65kt','Severe wind (75+ mph)']]],
  ['Temperature','#b5651d',[['tmax','High temperature'],['tmin','Low temperature']]]];
-const typeName=k=>k==='surge'?'Storm surge':k==='current'?'Current Storms':HN[k][1], typeGroup=k=>MENU.findIndex(g=>g[2].some(x=>x[0]===k));
+const typeName=k=>k==='surge'?'Storm surge':k==='current'?'Current Storms':k==='sst'?'Sea surface temperature':HN[k][1], typeGroup=k=>MENU.findIndex(g=>g[2].some(x=>x[0]===k));
 let TYPE='torn', TAB='threats'; try{const t=localStorage.getItem('sw-type'); if(t&&typeGroup(t)>=0) TYPE=t}catch(e){}
 const typeCtl=()=>`<h2>${esc(typeName(TYPE))}</h2><input type="hidden" id="h" value="${TYPE}">`;
 function setType(k){ TYPE=k; try{localStorage.setItem('sw-type',k)}catch(e){} $('stn').textContent=typeName(k); }
@@ -1001,9 +1002,44 @@ function liveRadar(name){
 const HOURLY_ITEMS=[['Live radar now (NOAA)',()=>liveRadar('Live radar')],['Active warnings & watches (live)',()=>DAILY_ITEMS.find(x=>/warnings/i.test(x[0]))?.[1]()]];
 HOURLY_ITEMS.push(...SURGE_ITEMS,...SURGE_RISK_ITEMS);
 
+// ---------- Sea surface temperature (Hurricanes menu): NOAA's latest analysis and forecasts, colour coded, with up to 6 flags ----------
+const SST={cache:new Map(), flags:[], home:null, frame:null};
+const SSTC=[[-99,'#2a1250','Under 50°F'],[50,'#5a3a9a','50–60°F'],[60,'#3060c0','60–70°F'],[70,'#30a0d0','70–75°F'],[75,'#40c0a0','75–78°F'],[78,'#a0d860','78–80°F'],[80,'#f0e040','80–82°F'],[82,'#f8b030','82–84°F'],[84,'#f07020','84–86°F'],[86,'#d02020','86–88°F'],[88,'#a00060','88°F and up']];
+const sstCol=F=>{let c=SSTC[0][1]; for(const [t,col] of SSTC) if(F>=t) c=col; return c}, sstRGB=SSTC.map(([t,c])=>[t,parseInt(c.slice(1,3),16),parseInt(c.slice(3,5),16),parseInt(c.slice(5,7),16)]);
+async function sstFile(k){ if(!SST.cache.has(k)) SST.cache.set(k,fetch(`sst/${k}.json?v=${GR.days?.[0]||''}`).then(r=>r.ok?r.json():null).catch(()=>null)); return SST.cache.get(k) }
+function sstAt(o,lat,lng){ const r=Math.round((lat-o.lat0)/o.step), c=Math.round((lng-o.lon0)/o.step); if(r<0||c<0||r>=o.nr||c>=o.nc) return null; const v=o.b[r*o.nc+c]; return v===255?null:v/3.5+28 }
+function sstImage(o){      // rows placed for the map's Mercator projection
+  const merc=la=>Math.log(Math.tan(Math.PI/4+la*Math.PI/360)), inv=y=>(2*Math.atan(Math.exp(y))-Math.PI/2)*180/Math.PI;
+  const s=o.lat0-o.step/2, n=o.lat0+o.step*(o.nr-.5), H=Math.round(o.nr*1.15), cv=document.createElement('canvas'); cv.width=o.nc; cv.height=H; const c=cv.getContext('2d'), img=c.createImageData(o.nc,H), ys=merc(s), yn=merc(n);
+  for(let y=0;y<H;y++){ const la=inv(yn-(y+.5)*(yn-ys)/H), r=Math.min(o.nr-1,Math.max(0,Math.round((la-o.lat0)/o.step)));
+    for(let x=0;x<o.nc;x++){ const v=o.b[r*o.nc+x], q=(y*o.nc+x)*4; if(v===255){img.data[q+3]=0; continue} const F=v/3.5+28; let k=0; for(let j=0;j<sstRGB.length;j++) if(F>=sstRGB[j][0]) k=j; img.data[q]=sstRGB[k][1]; img.data[q+1]=sstRGB[k][2]; img.data[q+2]=sstRGB[k][3]; img.data[q+3]=215 } }
+  c.putImageData(img,0,0); return L.imageOverlay(cv.toDataURL(),[[s,o.lon0-o.step/2],[n,o.lon0+o.step*(o.nc-.5)]],{interactive:false,pane:'overlayPane'}) }
+function sstFlagsDraw(){ SST.flags.forEach(f=>{ const v=SST.frame?sstAt(SST.frame,f.ll.lat,f.ll.lng):null; const t=v==null?'Land':`${v.toFixed(1)}°F`;
+  const html=`<div class="sstf" style="border-color:${v==null?'#888':sstCol(v)}"><b>${t}</b>${v!=null?`<small>${((v-32)/1.8).toFixed(1)}°C</small>`:''}</div>`;
+  if(!f.m){ f.m=L.marker(f.ll,{icon:L.divIcon({className:'',html,iconSize:null,iconAnchor:[0,34]}),keyboard:false,title:'Click to remove'}).addTo(map); f.m.on('click',ev=>{ L.DomEvent.stop(ev); map.removeLayer(f.m); SST.flags=SST.flags.filter(x=>x!==f); sstNote() }) }
+  else f.m.setIcon(L.divIcon({className:'',html,iconSize:null,iconAnchor:[0,34]})) }); sstNote() }
+function sstNote(){ const n=$('sstn'); if(n) n.innerHTML=SST.flags.length?`${SST.flags.length} of 6 flags. Click a flag to remove it. <button class="small" id="sstclr" type="button">Clear flags</button>`:'Click the ocean to drop up to 6 temperature flags.'; const b=$('sstclr'); if(b) b.onclick=()=>{ SST.flags.forEach(f=>f.m&&map.removeLayer(f.m)); SST.flags=[]; sstNote() } }
+function sstOff(){ SST.flags.forEach(f=>{ if(f.m){map.removeLayer(f.m); f.m=null} }); if(SST.home){ map.setView(SST.home[0],SST.home[1],{animate:false}); SST.home=null } }
+const SSTF={hourly:['obs'],threats:['obs'],daily:['obs','day0','day1','day2','day3','day4','day5','day6','day7'],weekly:['wk1','wk2','wk34'],monthly:['mrest'],seasonal:[],normal:[0,1,2,3,4,5,6,7,8,9,10,11].map(m=>'avg'+m)};
+async function sstTab(k){
+  if(!SST.home){ SST.home=[map.getCenter(),map.getZoom()]; map.fitBounds([[3,-140],[50,-15]],{animate:false}) }
+  const ix=await sstFile('index'); const have=new Set(ix?.frames||[]); let fr=SSTF[k]||['obs'];
+  if(k==='monthly') fr=['mrest'].concat((GR.months||[]).slice(1).map(x=>x[0])); if(k==='seasonal') fr=(GR.ahead||[]).map(x=>x[0]);
+  fr=fr.filter(f=>have.has(f)||f.startsWith('avg')); if(!fr.length) fr=['obs'];
+  const opts=await Promise.all(fr.map(async f=>[f,(await sstFile(f))?.label||f]));
+  panel(typeCtl()+sel('sf','Showing',opts.filter(o=>o[1]!==o[0]||o[0]==='obs'))+'<p class="note" id="sstn" style="margin:6px 0 0"></p>',[]);
+  const show=async()=>{ const f=$('sf').value, o=await sstFile(f); if(!o){ status('No sea temperatures for this time yet.'); return }
+    if(!o.b) o.b=Uint8Array.from(atob(o.a),c=>c.charCodeAt(0)); clear(); overlay=sstImage(o).addTo(map); SST.frame=o; sstFlagsDraw();
+    $('leg').innerHTML=legend(SSTC.slice().reverse().map(([t,c,lab])=>[c,lab]),`Sea surface temperature, ${o.label}`)+'<p class="note">Hurricanes need about 80°F (26.5°C) or warmer water to form and grow.</p>';
+    $('src').textContent='Source: '+o.src+(f==='obs'||/^day|^wk/.test(f)?'':'. Monthly averages, a forecast of the month as a whole.'); status(`Sea surface temperature: ${o.label}. Click the ocean for up to 6 flags.`) };
+  $('sf').onchange=show; await show() }
+map.on('click',e=>{ if(TYPE!=='sst'||!SST.frame) return; const v=sstAt(SST.frame,e.latlng.lat,e.latlng.lng); if(v==null) return;
+  if(SST.flags.length>=6){ const o=SST.flags.shift(); if(o.m) map.removeLayer(o.m) } SST.flags.push({ll:e.latlng,m:null}); sstFlagsDraw() });
+['hourly','daily','weekly','monthly','seasonal','normal'].forEach(k=>{ const f=TABS[k]; TABS[k]=function(){ if(TYPE==='sst') return sstTab(k); return f.apply(this,arguments) } });
+
 const TABNAMES=[['threats',"Today's Threats"],['hourly','Hourly'],['daily','Daily'],['weekly','Weekly'],['monthly','Monthly'],['seasonal','Looking Ahead'],['normal','Average Year']];
 $('tabs').innerHTML=TABNAMES.map(([k,n])=>`<button role="tab" id="tab-${k}" aria-selected="false">${n}</button>`).join('');
-function go(k){ stopPlay(); if(SND.card) SND.card.style.display='none'; if(k!=='tropics'&&TYPE==='current') setType('named_storm'); haHome(); TAB=k; $('stn').textContent=k==='threats'?'All types':typeName(TYPE); TABNAMES.forEach(([x])=>$('tab-'+x).setAttribute('aria-selected',x===k));clear();showWWA(false);req++; if(k==='tropics'){if(!tcHome) tcHome=[map.getCenter(),map.getZoom()]} else if(tcHome){map.setView(tcHome[0],tcHome[1],{animate:false}); tcHome=null} TABS[k]();meUpdate();try{localStorage.setItem('sw-tab2',k)}catch(e){} $('tab-'+k)?.scrollIntoView({block:'nearest',inline:'center'})}
+function go(k){ stopPlay(); if(SND.card) SND.card.style.display='none'; if(TYPE!=='sst'&&typeof sstOff==='function') sstOff(); if(k!=='tropics'&&TYPE==='current') setType('named_storm'); haHome(); TAB=k; $('stn').textContent=k==='threats'?'All types':typeName(TYPE); TABNAMES.forEach(([x])=>$('tab-'+x).setAttribute('aria-selected',x===k));clear();showWWA(false);req++; if(k==='tropics'){if(!tcHome) tcHome=[map.getCenter(),map.getZoom()]} else if(tcHome){map.setView(tcHome[0],tcHome[1],{animate:false}); tcHome=null} TABS[k]();meUpdate();try{localStorage.setItem('sw-tab2',k)}catch(e){} $('tab-'+k)?.scrollIntoView({block:'nearest',inline:'center'})}
 TABNAMES.forEach(([k])=>$('tab-'+k).onclick=()=>go(k));
 status('Loading state outlines…');
 fetch('https://cdn.jsdelivr.net/npm/us-atlas@3.0.1/states-10m.json').then(r=>r.json()).then(us=>{

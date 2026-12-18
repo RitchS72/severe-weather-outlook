@@ -123,3 +123,11 @@ Dec 18, 2026: model soundings (Hourly and Daily tabs, All tornadoes)
 - The page draws a Skew-T, a hodograph and works out surface and mixed-layer CAPE/CIN (virtual temperature), LCL, 0-1 and 0-3 km helicity
   (Bunkers right mover), shear and the significant tornado parameter. Checked against MetPy: parcel temperatures within 0.4 C, CAPE within 1%,
   helicity within 6%, storm motion within 2 kt.
+
+Dec 18, 2026: sea surface temperature (Hurricanes menu, first item)
+- grid/sst.py, once a day: NOAA OISST v2.1 daily analysis (0.25 deg, 0-52 N, 150-15 W) as "Observed"; days 0-7 and weeks 1, 2, 3-4 = the analysis
+  plus the GEFS control run's change in surface temperature since its start (the model's own bias cancels); rest of month = the 1991-2020 average
+  plus half today's anomaly and half NMME's; the next 12 months = the 1991-2020 average (grid/sst_clim.npz) plus the NMME ensemble-mean anomaly,
+  fading 20% a month past the models' range. Average Year = the 1991-2020 average. Frames go to sst/*.json and are loaded only when shown.
+- The page colours it in 2 F steps around the 80 F hurricane line and lets you drop up to 6 flags (the 7th replaces the oldest; click a flag to remove it).
+  Flags stay put and update when you change the day, week or month. Not a tested forecast: the ocean changes slowly, so the forecasts mostly follow the analysis.
