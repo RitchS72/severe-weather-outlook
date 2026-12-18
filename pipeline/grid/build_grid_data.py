@@ -55,14 +55,6 @@ for i,d in enumerate(days[:8]):
         L[k]['tmax']=enct(c2f(PT2['tmax'][i])); L[k]['tmin']=enct(c2f(PT2['tmin'][i])); S[k]['tmax']=S[k]['tmin']=TSRC
     else:
         L[k]['tmax']=enct(c2f(tnorm('tmax',[d]))); L[k]['tmin']=enct(c2f(tnorm('tmin',[d]))); S[k]['tmax']=S[k]['tmin']='nclim'
-# Strong (EF2+) tornadoes 2 days out: half the tornado forecast times the usual EF2+ share of tornadoes, half the usual EF2+ odds.
-# Tested on every morning of Jan-Aug 2026 (30 EF2+ days): 0.3% better than the usual odds, better in 100% of resamples (1 day out: 0.5%, 99%).
-# Days 3-7 stay on the usual odds until enough saved forecasts (all 8 days kept since Dec 16, 2026) can test them.
-if pred is not None:
-    for i in(2,):
-        k=f'day{i}'; j=doy(days[i])
-        if S[k].get('torn_ef2plus')=='normal_fc' and S[k].get('torn') not in ('normal','normal_fc'):
-            sh=np.where(C[0,j]>1e-5,C[1,j]/np.maximum(C[0,j],1e-6),0); L[k]['torn_ef2plus']=encp(.5*(pred['day'][0,i]*sh+C[1,j])); S[k]['torn_ef2plus']='ef2_fc'
 for w,(a,b) in win.items():
     L[w]={}; S[w]={}
     for h,n in enumerate(HZ):
@@ -243,6 +235,19 @@ normal_day0['named_storm']=encp(CTS[doy(days[0])])
 for h,n in enumerate(XN): normal_day0[n]=encp(CXE[h,doy(days[0])])
 import os as _os
 score=json.load(open('/home/claude/grid/score_log_summary.json')) if _os.path.exists('/home/claude/grid/score_log_summary.json') else {}
+# Strong (EF2+) tornadoes and ice storms, days 2-6: the GEFS control run's ingredients (shear, instability, helicity, the warm layer aloft and
+# below-freezing ground) against the usual odds. Trained on 2000-2015, tested on 2016-2019: EF2+ +0.35% to +1.4%, ice +3.5% to +10%.
+try:
+    import daymodel; GL=np.load('/home/claude/grid/gday_live.npz'); DM=np.load('/home/claude/grid/day_model.npz')
+    if str(GL['run'])==str(days[0]):
+        for i in range(2,7):
+            k=f'day{i}'; yd=min(days[i].timetuple().tm_yday,366); x=GL['x'][i-1]
+            if not np.isfinite(x[:,0]).all() or k not in S: continue
+            for n,mk,h in(('torn_ef2plus','ef2',1),('ice_days','ice',7)):
+                if S[k].get(n) in('normal','normal_fc','ef2_fc'): L[k][n]=encp(daymodel.odds(DM,mk,i,x,C[h][yd])); S[k][n]='gday'
+        print('days 2-6 strong tornadoes and ice from the GEFS ingredients')
+except FileNotFoundError: pass
+except Exception as e: print('no GEFS-ingredient days',repr(e))
 # Week 2 from the 35-day GEFS (5 members): ingredients against their usual for the time of year, added to the usual odds.
 # Trained on 2000-2015, tested on 2016-2019 (208 runs): wind +1.25%, tornadoes +0.78%, 2 in hail +0.54%, 65 kt wind +0.35% (better in 98-100% of resamples).
 # Weeks 3-4 did not beat the usual, so they stay on it.

@@ -94,3 +94,11 @@ Dec 17, 2026 (night): week 2 from NOAA's 35-day GEFS runs
 - Week 2 tornado, wind, 2 in hail and 65 kt wind now use it (src w35, model in grid/w35_model.npz). Held-out 2016-2019: wind +1.25%, tornado +0.78%, 2 in hail +0.54%, 65 kt wind +0.35%, all better in 98-100% of resamples. Hail (all sizes) +0.02% and EF2+ +0.34% (86%) did not pass and stay on the usual.
 - Weeks 3 and 4, cell by cell and with regional averages: none beat the usual on 2016-2019. They stay on the usual odds.
 - Day 1 wind and hail in the cool season: the app is about even with SPC (scorecard). Still to do.
+
+Dec 17, 2026 (night): strong tornadoes and ice storms, days 2-6
+- research/gefsday.py pulled every day of the 2000-2019 GEFS reforecast (control run, 7305 days) on GitHub; grid/gefsday_live.py does today's run; grid/daymodel.py + day_model.npz turn the ingredients into odds (src gday).
+- Features cover 18Z to 12Z, so lead L belongs to the storm day that starts at 12Z on run+L-1 (first pairing was a day off and scored much lower).
+- Held-out 2016-2019 vs the usual odds: EF2+ storm days 1-6 after the run +0.99, +1.21, +1.39, +0.83, +0.65, +0.35% (better in 88-100% of resamples); ice storms +10.4, +10.0, +7.9, +5.8, +5.0, +3.5% (99-100%).
+  Ice storms are counted by state in the storm reports, so the ice map is only as sharp as a state. Days 2-6 are used; day 1 keeps the National Blend for ice and HRRR for EF2+.
+- The earlier day 2 EF2+ blend (ef2_fc, +0.32% on 2026) is replaced by this.
+- Ice odds keep the map's usual level: the shift that only re-centres the usual on state-wide counts (c0 in day_model.npz) is taken back out, so the weather moves the odds but the level stays the map's own. Tested gain from the weather alone: +2.5% to +9.5%.
