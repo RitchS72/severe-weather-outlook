@@ -114,3 +114,12 @@ Dec 18, 2026: winter wind check (nothing changed on the map)
 - A winter-only wind model trained on 2020-21 to 2024-25 beat the usual odds on the held-out winters by 17.2% (today) and 9.3% (tomorrow),
   but on the 135 winter days of 2026 it did not beat the current map (current map +5.3% vs SPC today, +4.1% tomorrow; winter model -1.2% and -6.0%;
   winter model + current map +5.6%, not a sure gain). The current map stays. The weak last 30 days on the scorecard come mostly from Dec 5-6, 2026.
+
+Dec 18, 2026: model soundings (Hourly and Daily tabs, All tornadoes)
+- grid/sounding.py: HRRR temperature, dew point, wind and height on 23 levels plus the surface, averaged over each map square.
+  Hourly tab: forecast hours 1, 3, 6, 9, 12, 15, 18 of the newest hourly run (snd/fHH.json). Daily tab: 6 pm Central each day
+  (today and tomorrow HRRR 48-hour runs, days 2-7 GEFS control run; snd/dN.json). Tomorrow every hour 6 am - 5 am Central from the
+  newest HRRR 48-hour run (snd/tHH.json, remade every 6 hours). The page loads a file only when a spot is clicked.
+- The page draws a Skew-T, a hodograph and works out surface and mixed-layer CAPE/CIN (virtual temperature), LCL, 0-1 and 0-3 km helicity
+  (Bunkers right mover), shear and the significant tornado parameter. Checked against MetPy: parcel temperatures within 0.4 C, CAPE within 1%,
+  helicity within 6%, storm motion within 2 kt.
