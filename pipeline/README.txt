@@ -131,3 +131,4 @@ Dec 18, 2026: sea surface temperature (Hurricanes menu, first item)
   fading 20% a month past the models' range. Average Year = the 1991-2020 average. Frames go to sst/*.json and are loaded only when shown.
 - The page colours it in 2 F steps around the 80 F hurricane line and lets you drop up to 6 flags (the 7th replaces the oldest; click a flag to remove it).
   Flags stay put and update when you change the day, week or month. Not a tested forecast: the ocean changes slowly, so the forecasts mostly follow the analysis.
+- Dec 18: the scorecard box was taken off Today's Threats at Ritch's request; scorecard.json is still made each run.
