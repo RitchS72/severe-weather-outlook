@@ -102,3 +102,9 @@ Dec 17, 2026 (night): strong tornadoes and ice storms, days 2-6
   Ice storms are counted by state in the storm reports, so the ice map is only as sharp as a state. Days 2-6 are used; day 1 keeps the National Blend for ice and HRRR for EF2+.
 - The earlier day 2 EF2+ blend (ef2_fc, +0.32% on 2026) is replaced by this.
 - Ice odds keep the map's usual level: the shift that only re-centres the usual on state-wide counts (c0 in day_model.npz) is taken back out, so the weather moves the odds but the level stays the map's own. Tested gain from the weather alone: +2.5% to +9.5%.
+
+Dec 17, 2026 (night): monthly self-check (grid/selfcheck.py)
+- Each morning the map's model layers for tornadoes, hail and wind on days 2-6 and week 2 are saved (state/lay_DATE.json). Once the storm reports are in they are scored against the usual odds.
+- On the 1st of every month any layer (by source, day and type) that lost to the usual over its last 120 scored days is switched back to the usual (state/selfcheck.json); it returns when it beats the usual again.
+- Days 0-1 already relearn weekly against SPC (track.py). Ice and EF2+ can't be self-checked live: same-day reports don't carry ice or EF ratings.
+- NOAA's seasonal ocean forecasts (NMME) only go back to 2011 without a sign-in, too few years to test the months-ahead outlook with. Left out.

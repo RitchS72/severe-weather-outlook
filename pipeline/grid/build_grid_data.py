@@ -338,6 +338,13 @@ amount('snow_in',SA,lambda:np.stack([np.nan_to_num(SA['p'][i][2]) for i in range
 for v in('tmax','tmin'):
     f=[c2f(PT2[v][i]) for i in range(min(nR,14))] if pred is not None else [c2f(tout(v,[d])) for d in RD[:14]]
     f+=[c2f(tout(v,[d])) for d in RD[14:]]; L[MR][v]=enct(np.mean(f,0)); S[MR][v]='mr_t'
+# self-check (selfcheck.py): a layer that lost to the usual over its last 120 scored days goes back to the usual until it beats it again
+try:
+    for t in json.load(open(GD+'selfcheck_off.json')).get('off',[]):
+        src,k,n=t.split('|')
+        if S.get(k,{}).get(n)==src: S[k][n]='normal_fc'; L[k][n]=encp(clim_p1(HZ.index(n),[days[int(k[3:])]]) if k.startswith('day') else clim_p1(HZ.index(n),rng(*win[k])))
+except FileNotFoundError: pass
+except Exception as e: print('self-check not applied',repr(e))
 for k in('DJF','MAM','JJA','SON'): L.pop(k,None); S.pop(k,None)      # seasons are now shown month by month (Looking Ahead)
 out={'rain':rain_rng,'snow':snow_rng,'fine':fine,'nor':nor_count,'normal_day0':normal_day0,'score':score,'cells':base64.b64encode(G.CELLS.astype(np.uint16).tobytes()).decode(),'ncol':int(G.M5.shape[1]),'lat0':50.0,'lon0':-125.0,'step':0.5,
      'days':[str(d) for d in days],'win':{k:[str(a),str(b)] for k,(a,b) in win.items()},'months':[[MR,days[0].strftime('Rest of %B %Y')]]+months[:4],'rest':[str(days[0]),str(_e)],'ahead':months,'enso_seasons':enso_seasons,'enso_note':enso_note,'nhc_active':nhc_active,'tc':json.load(open(GD+'tcm.json')) if os.path.exists(GD+'tcm.json') else [],'layers':L,'src':S,'run':str(run),'hrrr':(str(pred['hrrr']) if pred is not None and 'hrrr' in pred.files else ''),'built':dt.datetime.utcnow().strftime('%Y-%m-%dT%H:%MZ'),'names':[n.replace(' County, LA',' Parish, LA') for n in json.load(open('/home/claude/grid/cell_names.json'))]}
