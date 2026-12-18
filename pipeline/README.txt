@@ -108,3 +108,9 @@ Dec 17, 2026 (night): monthly self-check (grid/selfcheck.py)
 - On the 1st of every month any layer (by source, day and type) that lost to the usual over its last 120 scored days is switched back to the usual (state/selfcheck.json); it returns when it beats the usual again.
 - Days 0-1 already relearn weekly against SPC (track.py). Ice and EF2+ can't be self-checked live: same-day reports don't carry ice or EF ratings.
 - NOAA's seasonal ocean forecasts (NMME) only go back to 2011 without a sign-in, too few years to test the months-ahead outlook with. Left out.
+
+Dec 18, 2026: winter wind check (nothing changed on the map)
+- research/hrrr_winter.py pulled the HRRR 06Z features (same code as the live map) for every Nov-Mar day 2020-2026 (921 days) on GitHub (research_hrrr.yml).
+- A winter-only wind model trained on 2020-21 to 2024-25 beat the usual odds on the held-out winters by 17.2% (today) and 9.3% (tomorrow),
+  but on the 135 winter days of 2026 it did not beat the current map (current map +5.3% vs SPC today, +4.1% tomorrow; winter model -1.2% and -6.0%;
+  winter model + current map +5.6%, not a sure gain). The current map stays. The weak last 30 days on the scorecard come mostly from Dec 5-6, 2026.
