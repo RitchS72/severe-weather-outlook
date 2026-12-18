@@ -109,7 +109,7 @@ def tomorrow():
     valid=[v0+dt.timedelta(hours=h) for h in range(24)]
     h=hrrr_ext(valid[-1]) or next((x for v in valid[::-1] if (x:=hrrr_ext(v))),None)      # the newest run; hours past its 48 hours are left out until the next run
     if not h: print('no HRRR run reaches tomorrow yet'); return
-    t,_=h; meta=f'{OUT}/tomorrow.json'; tag=f'{t:%Y-%m-%dT%H}Z {v0:%Y-%m-%d}'
+    t,_=h; meta=f'{OUT}/tomorrow.json'; tag=f'{t:%Y-%m-%dT%H}Z {v0:%Y-%m-%d} s'      # ' s': files carry the surface fields
     if os.path.exists(meta) and json.load(open(meta)).get('tag')==tag: print('tomorrow soundings already from',tag); return
     done=[]
     for j,v in enumerate(valid):
