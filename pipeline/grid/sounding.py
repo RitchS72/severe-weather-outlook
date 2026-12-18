@@ -32,7 +32,20 @@ def one(t,f):
     for j,p in enumerate(LEV,1):
         A[:,j,0]=np.round((mean_cell(R[('TMP',p)])-273.15)*10); A[:,j,1]=np.round((mean_cell(R[('DPT',p)])-273.15)*10)
         u,v=wind(('UGRD',p),('VGRD',p)); A[:,j,2]=np.round(np.clip(u,-300,300)); A[:,j,3]=np.round(np.clip(v,-300,300)); A[:,j,4]=np.round(mean_cell(R[('HGT',p)]))
-    return f,{'valid':(t+dt.timedelta(hours=f)).strftime('%Y-%m-%dT%H:00Z'),'zs':base64.b64encode(np.round(zs).astype(np.int16).tobytes()).decode(),'a':base64.b64encode(A.tobytes()).decode()}
+    sf={}
+    try:
+        su=f'{B}/hrrr.{t:%Y%m%d}/conus/hrrr.t{t:%H}z.wrfsfcf{f:02d}.grib2'; sidx=g.parse_idx(g.get(su+'.idx').decode())
+        WANT={('REFC','entire atmosphere'):'refc',('MXUPHL','5000-2000 m above ground'):'uh',('CRAIN','surface'):'cr',('CSNOW','surface'):'cs',('CFRZR','surface'):'cf',('CICEP','surface'):'ci',('PWAT','entire atmosphere (considered as a single layer)'):'pw'}
+        for v,l,desc,s0,e0 in sidx:
+            k=WANT.get((v,l))
+            if k and k not in sf and (('max' in desc) if k=='uh' else desc==f'{f} hour fcst'):
+                h=eccodes.codes_new_from_message(g.get(su,(s0,e0 if e0 is not None else ''))); x=eccodes.codes_get_values(h); eccodes.codes_release(h)
+                sf[k]=HR.agg_max(x) if k in('refc','uh') else mean_cell(x)
+        wet=sf['refc']>=15; pt=np.zeros(G.NC); pt[wet&(sf['cr']>=.3)]=1; pt[wet&(sf['cs']>=.3)]=2; pt[wet&((sf['cf']>=.3)|(sf['ci']>=.3))]=3
+        S4=np.stack([np.clip(np.maximum(sf['refc'],0),0,255),np.clip(sf['uh'],0,255),pt,np.clip(sf['pw']/25.4*50,0,255)],1).round().astype(np.uint8)      # per square: radar dBZ, storm rotation, precip type, precipitable water (1/50 in)
+        sf=base64.b64encode(S4.tobytes()).decode()
+    except Exception as x: print('surface fields skipped',f,repr(x)[:80]); sf=None
+    return f,{'s':sf,'valid':(t+dt.timedelta(hours=f)).strftime('%Y-%m-%dT%H:00Z'),'zs':base64.b64encode(np.round(zs).astype(np.int16).tobytes()).decode(),'a':base64.b64encode(A.tobytes()).decode()}
 def hourly_main():
     t=dt.datetime.fromisoformat(json.load(open('/home/claude/grid/hourly.json'))['run'].replace('Z','')); os.makedirs(OUT,exist_ok=True)
     meta=f'{OUT}/index.json'

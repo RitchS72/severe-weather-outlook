@@ -134,3 +134,16 @@ Dec 18, 2026: sea surface temperature (Hurricanes menu, first item)
 - Dec 18: the scorecard box was taken off Today's Threats at Ritch's request; scorecard.json is still made each run.
 - Dec 18: Tools button next to Storm Type: sea surface temperature, high and low temperature (moved out of Storm Type), simulated radar, soundings (work with any storm type once picked), analog years for severe weather and hurricanes.
 - Dec 18: the Tools menu shows only the tools for the storm type picked (all of them on Today's Threats).
+
+2026-12-18  New tools (Tools menu)
+  Tornadoes, hail, wind: Storm ingredients (CAPE, CIN, LCL, 0-1/0-3 km helicity, 0-6 km shear, STP, dew point) worked out in the
+  browser for every square from the model soundings (Hourly hours, tomorrow every hour, days 2-7 at 6 pm; click a spot for the full
+  sounding). Model storm tracks: HRRR updraft helicity, per hour or running for the storm day, colored only where the app's own daily
+  odds back them (tornado 2%, hail/wind 5%), gray elsewhere. Storm start times: first hour of 40 dBZ+ simulated radar, only inside
+  the app's severe odds; plus cap strength (mixed-layer CIN) where CAPE is 100+.
+  Hurricanes: Wind shear (850-200 mb) and dry air (700-500 mb humidity) from the GEFS control, days 0-7 and weeks 1-2 (trop.py ->
+  trop/*.json, once a day).
+  Winter: Precipitation type by hour with the 850 mb 0 C line. Rain: Precipitable water (amount or % of the 1991-2020 usual, PSL,
+  pw_clim.npz) and Flash flooding (the app's own flash flood odds, or NWS flash flood guidance 1-24 h).
+  Data: hourly.json gained 'pwat' layers (1/50 in) and 'pwn' usual amounts; snd/*.json gained 's' (radar dBZ, rotation, precip type,
+  precipitable water per square) so tomorrow's hours have them too. sndProfile now decodes a file once (was once per square).

@@ -6,7 +6,8 @@ import hrrrfeat as HR, gefsfeat as g, gridfeat as G
 B='https://noaa-hrrr-bdp-pds.s3.amazonaws.com'
 F={'refc':('REFC','entire atmosphere','inst','max'),'tmp':('TMP','2 m above ground','inst','mean'),'gust':('GUST','surface','inst','max'),
    'uh':('MXUPHL','5000-2000 m above ground','max','max'),'hail':('HAIL','surface','max','max'),
-   'crain':('CRAIN','surface','inst','mean'),'csnow':('CSNOW','surface','inst','mean'),'cfrzr':('CFRZR','surface','inst','mean'),'cicep':('CICEP','surface','inst','mean')}
+   'crain':('CRAIN','surface','inst','mean'),'csnow':('CSNOW','surface','inst','mean'),'cfrzr':('CFRZR','surface','inst','mean'),'cicep':('CICEP','surface','inst','mean'),
+   'pwat':('PWAT','entire atmosphere (considered as a single layer)','inst','mean')}
 # surface pressure and jet-stream wind (about 34,000 ft) on a 1-degree grid that also covers the nearby ocean, for the simulated radar view
 W={'mslp':('MSLMA','mean sea level'),'ju':('UGRD','250 mb'),'jv':('VGRD','250 mb')}
 WLA,WLO=51-np.arange(30),-130+np.arange(69); WB=None
@@ -47,7 +48,7 @@ def enc(a): return base64.b64encode(np.clip(np.round(a),0,255).astype(np.uint8).
 if __name__=='__main__':
     t=latest(); hrs=list(range(1,19))
     with ThreadPoolExecutor(6) as ex: R=dict(ex.map(lambda f: one(t,f),hrs))
-    L={'radar':[],'temp':[],'gust':[],'rot':[],'hail':[],'ptype':[]}
+    L={'radar':[],'temp':[],'gust':[],'rot':[],'hail':[],'ptype':[],'pwat':[]}
     for f in hrs:
         o=R[f]
         L['radar'].append(enc(np.maximum(o['refc'],0)))
@@ -57,7 +58,7 @@ if __name__=='__main__':
         L['hail'].append(enc(o['hail']*39.37*50))           # inches*50
         wet=o['refc']>=15
         pt=np.zeros(G.NC); pt[wet&(o['crain']>=0.3)]=1; pt[wet&(o['csnow']>=0.3)]=2; pt[wet&((o['cfrzr']>=0.3)|(o['cicep']>=0.3))]=3
-        L['ptype'].append(enc(pt))
+        L['ptype'].append(enc(pt)); L['pwat'].append(enc(o.get('pwat',np.zeros(G.NC))/25.4*50))      # precipitable water, 1/50 inch (up to 5.1 in)
     times=[(t+dt.timedelta(hours=f)).strftime('%Y-%m-%dT%H:00Z') for f in hrs]
     import os
     if os.path.exists('/home/claude/grid/nhc.npz'):
@@ -73,5 +74,11 @@ if __name__=='__main__':
     if all('wide' in R[f] for f in hrs):      # 255 = no data; pressure = 950 + x/2 hPa; wind parts = (x-127)*2 knots
         b=lambda a: base64.b64encode(np.where(np.isfinite(a),np.clip(np.round(np.nan_to_num(a)),0,254),255).astype(np.uint8).tobytes()).decode()
         WIDE={'lat0':51,'lon0':-130,'nr':len(WLA),'nc':len(WLO),'p':[b((R[f]['wide'][0]-950)*2) for f in hrs],'u':[b(R[f]['wide'][1]/2+127) for f in hrs],'v':[b(R[f]['wide'][2]/2+127) for f in hrs]}
-    json.dump({'wide':WIDE,'run':t.strftime('%Y-%m-%dT%H:00Z'),'times':times,'layers':L},open('/home/claude/grid/hourly.json','w'),separators=(',',':'))
+    pwn={}
+    try:      # usual precipitable water for today and the next 2 days (1991-2020, NOAA PSL), 1/50 inch
+        PC=np.load('/home/claude/grid/pw_clim.npz')['pw']
+        for k in range(3):
+            d=(t+dt.timedelta(days=k)).date(); pwn[str(d)]=enc(PC[min(d.timetuple().tm_yday,365)-1]/2/25.4*50)
+    except Exception as e: print('usual moisture skipped',e)
+    json.dump({'pwn':pwn,'wide':WIDE,'run':t.strftime('%Y-%m-%dT%H:00Z'),'times':times,'layers':L},open('/home/claude/grid/hourly.json','w'),separators=(',',':'))
     print('hourly run',t,'max radar',max(np.frombuffer(base64.b64decode(x),np.uint8).max() for x in L['radar']))

@@ -51,6 +51,7 @@ jobs:
           cp cachestate/* /home/claude/grid/ 2>/dev/null || true
           [ -d cachestate/snd ] && cp -r cachestate/snd /home/claude/grid/ || true
           [ -d cachestate/sst ] && cp -r cachestate/sst /home/claude/grid/ || true
+          [ -d cachestate/trop ] && cp -r cachestate/trop /home/claude/grid/ || true
           cp state/*.json /home/claude/grid/
           python -m pip install -q "scikit-learn==1.9.1" "numpy==2.5.3" scipy eccodes requests pyshp matplotlib netCDF4
           sudo ln -sf "$(which python)" /usr/local/bin/python3
@@ -69,6 +70,7 @@ jobs:
           for f in pred_gefs.npz pred_extra.npz pred_trop.npz coast_lake.npz hrrr_hist.pkl grid.json hourly.json "Severe Weather Outlook Map.html"; do [ -f "/home/claude/grid/$f" ] && cp "/home/claude/grid/$f" cachestate/ || true; done
           [ -d /home/claude/grid/snd ] && rm -rf cachestate/snd && cp -r /home/claude/grid/snd cachestate/ || true
           [ -d /home/claude/grid/sst ] && rm -rf cachestate/sst && cp -r /home/claude/grid/sst cachestate/ || true
+          [ -d /home/claude/grid/trop ] && rm -rf cachestate/trop && cp -r /home/claude/grid/trop cachestate/ || true
           for f in state.json score_log.json score_log_summary.json; do [ -f /home/claude/grid/$f ] && cp /home/claude/grid/$f state/ || true; done
 
       - uses: actions/cache/save@v4
@@ -86,6 +88,7 @@ jobs:
           if [ -f "$M" ]; then cp "$M" _site/index.html; echo "ok=yes" >> "$GITHUB_OUTPUT"; else echo "ok=no" >> "$GITHUB_OUTPUT"; fi
           [ -d /home/claude/grid/snd ] && cp -r /home/claude/grid/snd _site/ || true
           [ -d /home/claude/grid/sst ] && cp -r /home/claude/grid/sst _site/ || true
+          [ -d /home/claude/grid/trop ] && cp -r /home/claude/grid/trop _site/ || true
           cp apple-touch-icon.png icon-192.png icon-512.png .nojekyll _site/ 2>/dev/null || true
 
       # publish only when the map was rebuilt. If publishing fails, the run state below is not recorded, so the next run rebuilds and tries again

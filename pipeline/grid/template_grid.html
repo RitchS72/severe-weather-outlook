@@ -601,17 +601,17 @@ const MENU=[['Tornadoes','#d7191c',[['torn','All tornadoes'],['torn_ef2plus','EF
  ['Rain','#1f9a5a',[['rain_in','Rain (inches)'],['rain_heavy','Heavy rain (2 in or more)'],['flash','Flash flooding']]],
  ['Hail','#1a9641',[['hail','All hail'],['hail_2in','Large hail (2"+)']]],
  ['Wind','#2b83ba',[['wind','Damaging wind'],['wind_65kt','Severe wind (75+ mph)']]]];
-const typeName=k=>k==='surge'?'Storm surge':k==='current'?'Current Storms':k==='sst'?'Sea surface temperature':HN[k][1], typeGroup=k=>MENU.findIndex(g=>g[2].some(x=>x[0]===k));
-const TOOLT=['sst','tmax','tmin'];      // map types that live under Tools
+const typeName=k=>k==='surge'?'Storm surge':k==='current'?'Current Storms':k==='sst'?'Sea surface temperature':typeof XT!=='undefined'&&XT[k]?XT[k]:HN[k][1], typeGroup=k=>MENU.findIndex(g=>g[2].some(x=>x[0]===k));
+const TOOLT=['sst','tmax','tmin','prm','trk','ini','shr','dry','pty','pwt','ffl'];      // map types that live under Tools
 let TYPE='torn', TAB='threats', TOOL=null, LASTTYPE='torn'; try{const t=localStorage.getItem('sw-type'); if(t&&(typeGroup(t)>=0||TOOLT.includes(t))) TYPE=t}catch(e){}
 const typeCtl=()=>`<h2>${esc(typeName(TYPE))}</h2><input type="hidden" id="h" value="${TYPE}">`;
 function setType(k){ TYPE=k; if(!TOOLT.includes(k)) LASTTYPE=k; try{localStorage.setItem('sw-type',k)}catch(e){} syncBar() }
-const TOOLS=[['sst','Sea surface temperature','Sea temps'],['tmax','High temperature','High temp'],['tmin','Low temperature','Low temp'],['radar','Simulated radar','Radar'],['snd','Soundings','Soundings'],['an_sev','Analog years: severe weather','Analogs'],['an_hur','Analog years: hurricanes','Analogs']];
-const TOOLFOR={Tornadoes:['radar','snd','an_sev'],Hurricanes:['sst','an_hur','radar'],'Winter Storms':['tmax','tmin','snd','radar'],Rain:['radar','snd','an_sev'],Hail:['radar','snd','an_sev'],Wind:['radar','snd','an_sev']};
+const TOOLS=[['sst','Sea surface temperature','Sea temps'],['tmax','High temperature','High temp'],['tmin','Low temperature','Low temp'],['radar','Simulated radar','Radar'],['snd','Soundings','Soundings'],['prm','Storm ingredients (CAPE, shear, helicity…)','Ingredients'],['trk','Model storm tracks','Storm tracks'],['ini','Storm start times and cap','Start times'],['shr','Wind shear','Wind shear'],['dry','Dry air','Dry air'],['pty','Precipitation type and freezing line','Precip type'],['pwt','Moisture (precipitable water)','Moisture'],['ffl','Flash flooding','Flash flood'],['an_sev','Analog years: severe weather','Analogs'],['an_hur','Analog years: hurricanes','Analogs']];
+const TOOLFOR={Tornadoes:['radar','snd','prm','trk','ini','an_sev'],Hurricanes:['sst','shr','dry','an_hur','radar'],'Winter Storms':['pty','tmax','tmin','snd','radar'],Rain:['radar','pwt','ffl','snd','an_sev'],Hail:['radar','snd','prm','trk','ini','an_sev'],Wind:['radar','snd','prm','trk','ini','an_sev']};
 const toolsNow=()=>{ const g=MENU[typeGroup(TOOLT.includes(TYPE)?LASTTYPE:TYPE)]; const keep=TAB==='threats'&&TOOL!=='radar'||!g?null:TOOLFOR[g[0]]; return keep?TOOLS.filter(t=>keep.includes(t[0])):TOOLS };      // only the tools that go with the storm type (all of them on Today's Threats)
 function syncBar(){ const t=TOOLS.find(x=>x[0]===(TOOLT.includes(TYPE)?TYPE:TOOL)); $('tln').textContent=t?t[2]:'Choose'; $('stn').textContent=TOOLT.includes(TYPE)?'Pick one':TAB==='threats'&&TOOL!=='radar'?'All types':typeName(TYPE) }
 function pickTool(k){ const day=()=>TAB==='threats'||TAB==='tropics'||TAB==='normal'&&k==='snd'?'daily':TAB; TOOL=k;
-  if(TOOLT.includes(k)){ setType(k); go(day()) }
+  if(TOOLT.includes(k)){ setType(k); go(['prm','trk','ini','pty','pwt'].includes(k)?(['hourly','daily'].includes(TAB)?TAB:'hourly'):['shr','dry'].includes(k)?(['daily','weekly'].includes(TAB)?TAB:'daily'):k==='ffl'?'daily':day()) }
   else if(k==='radar'){ if(TOOLT.includes(TYPE)) setType(LASTTYPE); TOOL='radar'; try{sessionStorage.setItem('sw-tv','radar')}catch(e){} go('threats') }
   else if(k==='snd'){ if(TOOLT.includes(TYPE)) setType(LASTTYPE); TOOL='snd'; if(!['daily','hourly'].includes(TAB)) PICK['daily:d']='1'; go(['daily','hourly'].includes(TAB)?TAB:'daily'); status('Soundings: click or tap a spot on the map. Tomorrow (Daily tab) has one for every hour.') }
   else { const ok=['torn','torn_ef2plus','hail','wind','rain_in','rain_heavy','named_storm','hurricane']; setType(k==='an_hur'?(['hurricane','named_storm'].includes(TYPE)?TYPE:'named_storm'):(ok.includes(TYPE)&&!['hurricane','named_storm'].includes(TYPE)?TYPE:'torn')); TOOL=k; PICK['seasonal:av']='short'; go('seasonal') }
@@ -862,16 +862,17 @@ function showHourly(){
   $('status').style.display='none';
 }
 // ---------- Model soundings (Hourly and Daily tabs, All tornadoes): click a spot for its Skew-T, hodograph and tornado numbers ----------
-const SND={cache:new Map(), on:()=>(TYPE==='torn'||TOOL==='snd')&&!TOOLT.includes(TYPE)&&(TAB==='hourly'||TAB==='daily'), card:null};
+const SND={cache:new Map(), on:()=>TYPE==='prm'&&(TAB==='hourly'||TAB==='daily')||(TYPE==='torn'||TOOL==='snd')&&!TOOLT.includes(TYPE)&&(TAB==='hourly'||TAB==='daily'), card:null};
 async function sndFile(name){ if(!SND.cache.has(name)) SND.cache.set(name,fetch('snd/'+name+'?v='+(GR.days?.[0]||'')).then(r=>r.ok?r.json():null).catch(()=>null)); return SND.cache.get(name) }
 async function sndPick(){      // which file goes with the hour or day on screen
+  if(TYPE==='prm'&&XS.file) return {file:XS.file, what:XS.what};
   if(TAB==='daily'){ const d=+($('d')?.value||0); if(d===1&&$('sh')){ const j=+$('sh').value, tm=await sndFile('tomorrow.json'); if(tm?.valid?.[j]) return {file:`t${String(j).padStart(2,'0')}.json`, what:hrFmt(tm.valid[j])} }
     return {file:`d${d}.json`, what:fmtD(dayOpts().days[d])+', 6 pm Central'} }
   const ix=await sndFile('index.json'); if(!ix?.hours?.length) return null; const want=new Date(HR.times[+$('hh').value].replace(':00Z',':00:00Z')).getTime();
   let best=0; ix.valid.forEach((v,j)=>{ if(Math.abs(new Date(v.replace(':00Z',':00:00Z'))-want)<Math.abs(new Date(ix.valid[best].replace(':00Z',':00:00Z'))-want)) best=j });
   return {file:`f${String(ix.hours[best]).padStart(2,'0')}.json`, what:hrFmt(ix.valid[best])} }
 function sndProfile(o,k){      // one square's profile, surface first: p (mb), z (m above ground), T, Td (C), u, v (kt)
-  const n=o.lev.length+1, A=new Int16Array(Uint8Array.from(atob(o.a),c=>c.charCodeAt(0)).buffer), Z=new Int16Array(Uint8Array.from(atob(o.zs),c=>c.charCodeAt(0)).buffer), b=k*n*5, zs=Z[k], P=[];
+  const n=o.lev.length+1, A=o._A||(o._A=new Int16Array(Uint8Array.from(atob(o.a),c=>c.charCodeAt(0)).buffer)), Z=o._Z||(o._Z=new Int16Array(Uint8Array.from(atob(o.zs),c=>c.charCodeAt(0)).buffer))      /* decoded once per file */, b=k*n*5, zs=Z[k], P=[];
   const ps=A[b+4]/10; P.push({p:ps,z:0,t:A[b]/10,d:A[b+1]/10,u:A[b+2],v:A[b+3]});
   for(let j=1;j<n;j++){ const q=b+j*5, p=o.lev[j-1], z=A[q+4]-zs; if(p>=ps-5||z<=10) continue; P.push({p,z,t:A[q]/10,d:A[q+1]<=-900?NaN:Math.min(A[q+1]/10,A[q]/10),u:A[q+2],v:A[q+3]}) }
   return P }
@@ -1051,9 +1052,173 @@ map.on('click',e=>{ if(TYPE!=='sst'||!SST.frame) return; const v=sstAt(SST.frame
   if(SST.flags.length>=6){ const o=SST.flags.shift(); if(o.m) map.removeLayer(o.m) } SST.flags.push({ll:e.latlng,m:null}); sstFlagsDraw() });
 ['hourly','daily','weekly','monthly','seasonal','normal'].forEach(k=>{ const f=TABS[k]; TABS[k]=function(){ if(TYPE==='sst') return sstTab(k); return f.apply(this,arguments) } });
 
+// ---------- More tools: built on the app's own odds and the HRRR/GEFS model data the app uses ----------
+const XT={prm:'Storm ingredients',trk:'Model storm tracks',ini:'Storm start times and cap',shr:'Wind shear',dry:'Dry air',pty:'Precipitation type',pwt:'Moisture (precipitable water)',ffl:'Flash flooding'};
+const XS={layer:null, pop:null, home:null, trop:null, file:null, what:null, cache:new Map()};
+const XTROP=['shr','dry'];
+function xOff(keepView){ if(XS.layer){map.removeLayer(XS.layer); XS.layer=null} if(XS.pop){map.closePopup(XS.pop); XS.pop=null} XS.trop=null; XS.file=null; if(!keepView&&XS.home){ map.setView(XS.home[0],XS.home[1],{animate:false}); XS.home=null } }
+const msOf=s=>new Date(String(s).replace(/:00Z$/,':00:00Z')).getTime();
+const xBins=(tab)=>binCol(tab);
+function xLeg(tab,fmt,title){ return legend(tab.map(([t,c],i)=>[c,fmt(t,i<tab.length-1?tab[i+1][0]:null)]),title) }
+function xOdds(ms,keys){      // the app's own daily odds (percent) for the storm day holding this hour; max over keys
+  const d=new Date(ms-12*3600e3).toISOString().slice(0,10), i=(GR.days||[]).indexOf(d); if(i<0) return null; const L0=GR.layers['day'+i]; if(!L0) return null;
+  let out=null; for(const k of keys) if(L0[k]){ const v=decode(L0[k],'p'); out=out?out.map((x,j)=>Math.max(x,v[j])):v } return out }
+const xSev=()=>/^hail/.test(LASTTYPE)?['hail',5,'hail']:/^wind/.test(LASTTYPE)?['wind',5,'damaging wind']:['torn',2,'tornado'];
+// times: HRRR surface fields (next 18 hours, then tomorrow every hour) and model soundings (same, then days at 6 pm)
+async function xSfcTimes(){ const out=[]; if(HR) HR.times.forEach((t,i)=>out.push({ms:msOf(t),label:hrFmt(t),src:'h',i}));
+  const tm=await sndFile('tomorrow.json'), last=out.length?out[out.length-1].ms:0;
+  (tm?.valid||[]).forEach((v,j)=>{ if(v&&msOf(v)>last) out.push({ms:msOf(v),label:hrFmt(v),src:'t',file:`t${String(j).padStart(2,'0')}.json`}) });
+  const now=Date.now()-3600e3; return out.filter(x=>x.ms>=now) }
+async function xSfcAt(T){
+  if(T.src==='h'){ const g=k=>HR.layers[k]?.[T.i]?Array.from(b64(HR.layers[k][T.i])):null; const pw=g('pwat'); return {radar:g('radar'),rot:g('rot'),ptype:g('ptype'),pw:pw&&pw.map(v=>v/50)} }
+  const o=await sndFile(T.file); if(!o?.s) return null; const u=b64(o.s), f=j=>Array.from({length:CELLS.length},(_,i)=>u[i*4+j]); return {radar:f(0),rot:f(1),ptype:f(2),pw:f(3).map(v=>v/50)} }
+async function xSndTimes(){ const out=[]; const ix=await sndFile('index.json');
+  (ix?.hours||[]).forEach((h,j)=>out.push({ms:msOf(ix.valid[j]),label:hrFmt(ix.valid[j]),file:`f${String(h).padStart(2,'0')}.json`}));
+  const tm=await sndFile('tomorrow.json'); let last=out.length?out[out.length-1].ms:0;
+  (tm?.valid||[]).forEach((v,j)=>{ if(v&&msOf(v)>last) out.push({ms:msOf(v),label:hrFmt(v),file:`t${String(j).padStart(2,'0')}.json`}) }); last=out.length?out[out.length-1].ms:0;
+  const days=dayOpts().days; days.forEach((d,i)=>{ const [y,m,dd]=d.split('-').map(Number), ms=Date.UTC(y,m-1,dd+1,0); if(ms>last+3*3600e3) out.push({ms,label:fmtD(d)+', 6 pm Central',file:`d${i}.json`}) });
+  const now=Date.now()-3600e3; return out.filter(x=>x.ms>=now) }
+function xIdx(o){      // every square's sounding numbers, worked out once per file
+  if(o._ix) return o._ix; const n=CELLS.length, F=()=>new Float32Array(n).fill(NaN), R={sbcape:F(),mlcape:F(),cin:F(),lcl:F(),srh1:F(),srh3:F(),sh6:F(),stp:F(),td:F(),t850:F()};
+  for(let k=0;k<n;k++){ let P; try{P=sndProfile(o,k)}catch(e){continue} const e8=P.find(q=>q.p===850); if(e8) R.t850[k]=e8.t; if(P.length<6) continue;
+    const sb=parcel(P[0].t,P[0].d,P[0].p,P); let mt=0,mr=0,c=0; for(const q of P) if(q.p>=P[0].p-100&&!isNaN(q.d)){ mt+=theta(q.t,q.p); mr+=mixr(q.d,q.p); c++ } if(!c) continue;
+    mt/=c; mr/=c; const p0=P[0].p, tm=mt*Math.pow(p0/1000,.2857)-K; let lo=-60,hi=tm; for(let j=0;j<30;j++){const m=(lo+hi)/2; mixr(m,p0)>mr?hi=m:lo=m} const ml=parcel(tm,Math.min(lo,tm),p0,P), kn=kin(P);
+    R.sbcape[k]=sb.cape; R.mlcape[k]=ml.cape; R.cin[k]=isNaN(ml.cin)?0:ml.cin; R.lcl[k]=ml.lclz*3.281; R.td[k]=P[0].d*1.8+32;
+    if(kn){ R.srh1[k]=kn.srh1; R.srh3[k]=kn.srh3; R.sh6[k]=kn.sh6; const s=kn.sh6*.5144, sh=s>=12.5?Math.min(s,30)/20:0; R.stp[k]=Math.max(0,(ml.cape/1500)*Math.min(Math.max((2000-ml.lclz)/1000,0),1)*(kn.srh1/150)*sh*Math.min(Math.max((200+(ml.cin||0))/150,0),1)) } }
+  return o._ix=R }
+const XP={sbcape:['Surface CAPE (instability)',[[250,'#c7e9c0'],[500,'#a1d99b'],[1000,'#fed976'],[1500,'#feb24c'],[2000,'#fd8d3c'],[3000,'#f03b20'],[4000,'#bd0026']],v=>`${Math.round(v)} J/kg`,' J/kg'],
+ mlcape:['Mixed-layer CAPE (instability)',[[250,'#c7e9c0'],[500,'#a1d99b'],[1000,'#fed976'],[1500,'#feb24c'],[2000,'#fd8d3c'],[3000,'#f03b20'],[4000,'#bd0026']],v=>`${Math.round(v)} J/kg`,' J/kg'],
+ srh1:['0–1 km helicity (low-level spin)',[[100,'#fee391'],[150,'#fec44f'],[200,'#fe9929'],[300,'#ec7014'],[400,'#cc4c02'],[500,'#8c2d04']],v=>`${Math.round(v)} m²/s²`,' m²/s²'],
+ srh3:['0–3 km helicity',[[150,'#fee391'],[250,'#fec44f'],[300,'#fe9929'],[400,'#ec7014'],[500,'#cc4c02'],[600,'#8c2d04']],v=>`${Math.round(v)} m²/s²`,' m²/s²'],
+ sh6:['0–6 km wind shear',[[20,'#c6dbef'],[30,'#9ecae1'],[40,'#6baed6'],[50,'#3182bd'],[60,'#08519c'],[80,'#08306b']],v=>`${Math.round(v)} kt`,' kt'],
+ stp:['Significant tornado parameter',[[.5,'#fcc5c0'],[1,'#fa9fb5'],[2,'#f768a1'],[4,'#dd3497'],[6,'#ae017e'],[8,'#7a0177']],v=>v.toFixed(1),''],
+ lcl:['Cloud base height (LCL)',[[0,'#00441b'],[1000,'#1b7837'],[2000,'#5aae61'],[3000,'#a6dba0'],[4000,'#d9f0d3']],v=>`${Math.round(v/100)*100} ft`,' ft'],
+ cap:['Cap strength (CIN)',[[10,'#deebf7'],[25,'#9ecae1'],[50,'#4292c6'],[100,'#2171b5'],[200,'#08306b']],v=>`${Math.round(v)} J/kg${v>=100?' (strong cap)':v>=50?' (moderate cap)':v>=25?' (weak cap)':' (little cap)'}`,' J/kg'],
+ td:['Surface dew point',[[40,'#d9f0d3'],[50,'#a6dba0'],[55,'#5aae61'],[60,'#1b7837'],[65,'#00441b'],[70,'#00230d']],v=>`${Math.round(v)}°F`,'°F']};
+const xRange=suf=>(t,n)=>n==null?`${t}${suf} and up`:`${t}–${n}${suf}`;
+function xNeedCape(R,k,v){ return R.mlcape[k]>=100?v:-1 }      // cap and cloud base matter only where storms could grow
+function xLine(T,ll){      // the 0°C line at 850 mb (about 5,000 ft): rain-snow line aloft
+  const at=new Map(); CELLS.forEach((k,i)=>at.set(k,T[i])); const segs=[], P=(r,c)=>[GR.lat0-GR.step*r,GR.lon0+GR.step*c];
+  for(const k of CELLS){ const r=Math.floor(k/GR.ncol), c=k%GR.ncol, a=at.get(k), b=at.get(k+1), d=at.get(k+GR.ncol), e=at.get(k+GR.ncol+1);
+    if([a,b,d,e].some(x=>x==null||isNaN(x))) continue; const pts=[], cut=(v1,v2,p1,p2)=>{ if((v1<0)!==(v2<0)){ const f=v1/(v1-v2); pts.push([p1[0]+(p2[0]-p1[0])*f,p1[1]+(p2[1]-p1[1])*f]) } };
+    cut(a,b,P(r,c),P(r,c+1)); cut(b,e,P(r,c+1),P(r+1,c+1)); cut(e,d,P(r+1,c+1),P(r+1,c)); cut(d,a,P(r+1,c),P(r,c));
+    if(pts.length===2) segs.push(pts); else if(pts.length===4){ segs.push([pts[0],pts[1]]); segs.push([pts[2],pts[3]]) } }
+  return L.layerGroup([L.polyline(segs,{color:'#fff',weight:5,opacity:.8,interactive:false}),L.polyline(segs,{color:'#1d2a6b',weight:2.5,dashArray:'7 5',interactive:false})]) }
+function xGrid(vals,colorOf,tip){ drawGrid(vals,colorOf,(v,i)=>v<0||isNaN(v)?'':tip(v,i)) }
+async function xTab(tab){
+  const k=TYPE; status('Loading…'); if(XS.layer){map.removeLayer(XS.layer); XS.layer=null}
+  if(XTROP.includes(k)) return xTrop(k,tab);
+  if(k==='ffl') return xFlood(tab);
+  const snd=k==='prm', T=snd?await xSndTimes():await xSfcTimes();
+  if(!T.length){ panel(typeCtl()+'<p class="note">No model data for this yet. It refreshes every hour.</p>',[]); status('No model data yet.'); return }
+  let extra='';
+  if(k==='prm') extra=sel('xp','Showing',Object.entries(XP).map(([a,b])=>[a,b[0]]));
+  if(k==='trk') extra=sel('xv','Show',[['sw','Tracks so far today'],['hr','This hour only']]);
+  if(k==='ini') extra=sel('xv','Show',[['st','When storms start'],['cap','Cap strength (CIN)']]);
+  if(k==='pwt') extra=sel('xv','Show',[['amt','Amount'],['pct','Compared with usual']]);
+  const opts=T.map((t,j)=>[j,t.label]);
+  panel(typeCtl()+sel('xt','Time',opts)+extra+(k==='prm'?'<p class="note" style="margin:4px 0 0"><b>Tip:</b> click or tap a spot for its full sounding.</p>':''),[]);
+  const want=tab==='daily'?T.findIndex(t=>new Date(t.ms).getUTCHours()===0&&t.ms>Date.now()+12*3600e3):-1; if(want>=0) $('xt').value=want;
+  const key=id=>'x:'+k+':'+id; ['xp','xv'].forEach(id=>{ const e=$(id), v=PICK[key(id)]; if(e&&v&&[...e.options].some(o=>o.value===v)) e.value=v });
+  const show=async()=>{ ['xp','xv'].forEach(id=>{ if($(id)) PICK[key(id)]=$(id).value });
+    const j=+$('xt').value, t=T[j]; if(XS.layer){map.removeLayer(XS.layer); XS.layer=null}
+    if(k==='prm') return xParam(t);
+    if(k==='ini'&&$('xv').value==='cap') return xCap();
+    const S=await xSfcAt(t); if(!S){ status('No model data for this hour yet.'); return }
+    if(k==='trk') return xTrack(T,j,S);
+    if(k==='ini') return xStart(T,j);
+    if(k==='pty') return xPtype(t,S);
+    if(k==='pwt') return xMoist(t,S) };
+  ['xt','xp','xv'].forEach(id=>{ if($(id)) $(id).onchange=show });
+  // the cap view uses the soundings' times, so swap the time list when it is picked
+  const xCap=async()=>{ const ST=await xSndTimes(); if(!ST.length){ status('No soundings yet.'); return } const near=ST.reduce((b,x,i)=>Math.abs(x.ms-T[+$('xt').value].ms)<Math.abs(ST[b].ms-T[+$('xt').value].ms)?i:b,0);
+    const o=await sndFile(ST[near].file); if(!o) return status('No sounding for this time yet.'); const R=xIdx(o), [nm,tb,fmt,suf]=XP.cap, v=Array.from(R.cin,(c,i)=>xNeedCape(R,i,-c));
+    xGrid(v,xBins(tb),(x,i)=>`<b>Cap ${fmt(x)}</b><br>Mixed-layer CAPE ${Math.round(R.mlcape[i])} J/kg`);
+    $('leg').innerHTML=xLeg(tb,xRange(suf),`${nm}, ${ST[near].label}`)+'<p class="note">Shown only where there is enough instability for storms. A strong cap holds storms back; a weak one lets them fire.</p>';
+    $('src').textContent=`Source: ${o.src==='GEFS'?'GEFS':'HRRR'} model soundings (NOAA), worked out for every square.`; status(`${nm}, ${ST[near].label}.`) };
+  await show() }
+async function xParam(t){
+  const o=await sndFile(t.file); if(!o){ status('No sounding for this time yet.'); return } XS.file=t.file; XS.what=t.label;
+  const R=xIdx(o), p=$('xp').value, [nm,tb,fmt,suf]=XP[p]; let v=p==='cap'?Array.from(R.cin,(c,i)=>xNeedCape(R,i,-c)):p==='lcl'?Array.from(R.lcl,(x,i)=>xNeedCape(R,i,x)):Array.from(R[p]);
+  v=v.map(x=>isNaN(x)?-1:x);
+  xGrid(v,xBins(tb),(x,i)=>`<b>${nm}: ${fmt(x)}</b><br>CAPE ${Math.round(R.mlcape[i])} J/kg · 0–6 km shear ${isNaN(R.sh6[i])?'–':Math.round(R.sh6[i])+' kt'} · 0–1 km helicity ${isNaN(R.srh1[i])?'–':Math.round(R.srh1[i])}`);
+  $('leg').innerHTML=xLeg(tb,p==='stp'?xRange(''):p==='lcl'?((a,b)=>b==null?`${a} ft and up`:a===0?`Under ${b} ft`:`${a}–${b} ft`):xRange(suf),`${nm}, ${t.label}`)+(p==='lcl'||p==='cap'?'<p class="note">Shown only where there is enough instability for storms.</p>':p==='stp'?'<p class="note">Above 1 favors strong tornadoes if storms form.</p>':'');
+  $('src').textContent=`Source: ${o.src==='GEFS'?'GEFS':'HRRR'} model soundings (NOAA), the same data behind the app’s forecast, worked out for every square.`; status(`${nm}, ${t.label}.`) }
+const XTC={1:['#b9b9b9','Model track, outside the app’s risk area'],2:['#fdb94e','Moderate rotation'],3:['#e8590c','Strong rotation'],4:['#7f1d06','Intense rotation']};
+async function xTrack(T,j,S){
+  const sw=$('xv').value==='sw', day=x=>new Date(x-12*3600e3).toISOString().slice(0,10), dj=day(T[j].ms); let mx=S.rot.slice();
+  if(sw) for(let q=0;q<j;q++) if(day(T[q].ms)===dj){ const s=await xSfcAt(T[q]); if(s?.rot) mx=mx.map((v,i)=>Math.max(v,s.rot[i])) }
+  const [key,thr,word]=xSev(), od=xOdds(T[j].ms,[key]);
+  const cat=mx.map((v,i)=>v<25?0:od&&od[i]<thr?1:v<75?2:v<150?3:4);
+  clear(); clearGrid(); gridLayer=new SmoothLayer(cat,{cats:XTC}).addTo(map);
+  hoverFn=i=>cat[i]?`<b>Rotation ${Math.round(mx[i])} m²/s²</b>${od?`<br>App’s ${word} chance: ${od[i]<1?'under 1':Math.round(od[i])}%`:''}<br><span style="color:var(--muted)">${esc(CNAMES[i]||'')}</span>`:'';
+  $('leg').innerHTML=legend(Object.values(XTC).slice(1).reverse().concat([XTC[1]]).map(([c,t])=>[c,t]),`Model storm tracks, ${sw?'through ':''}${T[j].label}`)+`<p class="note">Colored where the app’s own ${word} odds (${thr}% or more) back the model up; gray where they don’t.</p>`;
+  $('src').textContent='Source: HRRR model storm rotation (updraft helicity, NOAA), checked against the app’s daily odds.'; status(`Model storm tracks, ${T[j].label}.`) }
+async function xStart(T,j){
+  const day=x=>new Date(x-12*3600e3).toISOString().slice(0,10), dj=day(T[j].ms), H=T.filter(t=>day(t.ms)===dj), n=CELLS.length, first=new Array(n).fill(-1);
+  for(let q=0;q<H.length;q++){ const s=await xSfcAt(H[q]); if(!s?.radar) continue; for(let i=0;i<n;i++) if(first[i]<0&&s.radar[i]>=40) first[i]=q }
+  const od=xOdds(T[j].ms,['torn','hail','wind']), tor=xOdds(T[j].ms,['torn']), d0=msOf(dj+'T12:00Z');
+  const hrs=first.map((q,i)=>q<0||(od&&!(od[i]>=5||(tor&&tor[i]>=2)))?-1:(H[q].ms-d0)/3600e3);
+  const B=[0,6,8,10,12,14,17], C=['#4a1486','#807dba','#3182bd','#31a354','#fed976','#fd8d3c','#bd0026'], lab=h=>new Date(d0+h*3600e3).toLocaleTimeString(undefined,{hour:'numeric'});
+  const tab=B.map((b,i)=>[b,C[i]]);
+  xGrid(hrs,xBins(tab),(h,i)=>`<b>Storms start about ${lab(h)}</b>${first[i]===0?' (or earlier)':''}${od?`<br>App’s severe chance: ${Math.round(od[i])}%`:''}`);
+  $('leg').innerHTML=legend(tab.map(([b,c],i)=>[c,i<tab.length-1?`${lab(b)}–${lab(tab[i+1][0])}`:`${lab(b)} or later`]),`When storms start, ${fmtD(dj)}`)+'<p class="note">The first hour the model shows strong storms (40 dBZ or more), only where the app gives a real severe chance (2% tornado or 5% hail or wind).</p>';
+  $('src').textContent='Source: HRRR model simulated radar (NOAA), limited to the app’s daily severe odds.'; status(`Storm start times, ${fmtD(dj)}.`) }
+async function xPtype(t,S){
+  const cat=S.ptype; clear(); clearGrid(); gridLayer=new SmoothLayer(cat,{cats:PTC}).addTo(map);
+  const ST=await xSndTimes(), m=ST.find(x=>Math.abs(x.ms-t.ms)<1800e3), o=m&&await sndFile(m.file); let t8=null;
+  if(o){ const R=xIdx(o); t8=R.t850; XS.layer=xLine(t8).addTo(map) }
+  hoverFn=i=>{ const p=PTC[cat[i]]; const a=t8&&!isNaN(t8[i])?`850 mb temperature ${Math.round(t8[i]*1.8+32)}°F`:''; return p||a?`${p?`<b>${p[1]}</b>`:''}${p&&a?'<br>':''}${a}<br><span style="color:var(--muted)">${esc(CNAMES[i]||'')}</span>`:'' };
+  $('leg').innerHTML=legend(Object.values(PTC).map(([c,l])=>[c,l]),`Precipitation type, ${t.label}`)+(o?'<p class="note"><b>Dashed line:</b> freezing line about 5,000 ft up (850 mb). North of it, snow is likely.</p>':'<p class="note">The freezing line shows on hours with model soundings.</p>');
+  $('src').textContent='Source: HRRR model (NOAA): precipitation type and the 850 mb temperature.'; status(`Precipitation type, ${t.label}.`) }
+async function xMoist(t,S){
+  if(!S.pw){ status('No moisture data for this hour yet.'); return }
+  const pct=$('xv').value==='pct', ds=new Date(t.ms-6*3600e3).toISOString().slice(0,10), nb=HR?.pwn?.[ds], N=nb?Array.from(b64(nb),v=>v/50):null;
+  const A=[[.25,'#deebf7'],[.5,'#c6dbef'],[.75,'#9ecae1'],[1,'#6baed6'],[1.25,'#4292c6'],[1.5,'#2171b5'],[1.75,'#08519c'],[2,'#08306b']];
+  const P=[[-999,'#8c510a'],[50,'#cf9a4a'],[75,'#ecd9ae'],[90,'#e4e6e8'],[110,'#bfe3cf'],[133,'#5ab48a'],[200,'#01665e']];
+  if(pct&&!N){ status('The usual amounts are not loaded yet; showing the amount.'); }
+  const rel=pct&&N, v=rel?S.pw.map((x,i)=>N[i]>.05?100*x/N[i]:-1):S.pw;
+  xGrid(v,xBins(rel?P:A),(x,i)=>`<b>${S.pw[i].toFixed(2)} in of moisture</b>${N?`<br>${Math.round(100*S.pw[i]/Math.max(N[i],.02))}% of the usual ${N[i].toFixed(2)} in`:''}`);
+  $('leg').innerHTML=rel?legend(['Under half the usual','50–75%','75–90%','Near the usual (90–110%)','110–133%','133–200%','Over twice the usual'].map((x,i)=>[P[i][1],x]),`Moisture compared with usual, ${t.label}`):xLeg(A,(a,b)=>b==null?`${a} in and up`:`${a}–${b} in`,`Precipitable water, ${t.label}`);
+  $('leg').innerHTML+='<p class="note">All the water in the air above a spot if it fell at once. High amounts mean heavy rain is possible.</p>';
+  $('src').textContent='Source: HRRR model (NOAA). Usual amounts: NOAA PSL, 1991–2020.'; status(`Moisture, ${t.label}.`) }
+const FFGS='https://mapservices.weather.noaa.gov/raster/rest/services/precip/rfc_gridded_ffg/MapServer';
+async function xFlood(tab){
+  const D=dayOpts();
+  panel(typeCtl()+sel('xv','Show',[['app','Flash flood chance (app forecast)'],['ffg','Rain it takes to flood (NWS)']])+'<div id="xdw">'+sel('d','Day',D.opts)+'</div><div id="xgw">'+sel('xg','Over',[['3','1 hour'],['7','3 hours'],['11','6 hours'],['15','12 hours'],['19','24 hours']])+'</div>',[]);
+  const show=async()=>{ const f=$('xv').value==='ffg'; $('xdw').style.display=f?'none':''; $('xgw').style.display=f?'':'none'; PICK['x:ffl:xv']=$('xv').value;
+    if(!f){ const d=+$('d').value; showGrid('flash','day'+d,'day','Chance within 25 miles, '+fmtD(D.days[d])); return }
+    clearGrid(); exportLayer(FFGS,$('xg').value,'Flash flood guidance',.75); const lab=$('xg').selectedOptions[0].text;
+    $('leg').innerHTML=`<div class="legend"><b>Rain it takes to cause flash flooding in ${esc(lab)}</b>${[['#8b008b','5 in or more'],['#902cee','4–5 in'],['#0000ff','3–4 in'],['#00eeee','2.5–3 in'],['#1e90ff','2–2.5 in'],['#008b00','1.5–2 in'],['#7fff00','1–1.5 in'],['#ffff00','0.75–1 in'],['#ffd700','0.5–0.75 in'],['#ff0000','0.25–0.5 in'],['#ffffff','Under 0.25 in']].map(([c,t])=>`<div><i style="background:${c};border:1px solid #bbb"></i>${t}</div>`).join('')}</div><p class="note">Low numbers mean the ground is already wet: less rain will flood. Compare with the app’s rain forecast.</p>`;
+    $('src').textContent='Source: NWS River Forecast Centers flash flood guidance (live).'; status(`Rain it takes to flood, ${lab}.`) };
+  if(PICK['x:ffl:xv']) $('xv').value=PICK['x:ffl:xv']; ['xv','d','xg'].forEach(id=>$(id).onchange=show); await show() }
+// hurricane tools: wind shear and dry air over the oceans, from GEFS
+const XTR={shr:['Wind shear',[[0,'#1a9850'],[10,'#91cf60'],[20,'#d9ef8b'],[30,'#fee08b'],[40,'#fc8d59'],[50,'#d73027'],[70,'#7f0000']],(a,b)=>b==null?`${a} kt and up`:`${a}–${b} kt`,v=>`${Math.round(v)} kt of shear${v<20?' (good for hurricanes)':v<30?' (marginal)':' (tears storms apart)'}`,'Shear is the change in wind between about 5,000 and 39,000 ft (850–200 mb). Under 20 kt lets hurricanes grow; over 30 kt tears them apart.'],
+ dry:['Mid-level humidity',[[0,'#8c510a'],[30,'#bf812d'],[45,'#dfc27d'],[55,'#f6e8c3'],[65,'#c7eae5'],[75,'#5ab4ac'],[85,'#01665e']],(a,b)=>b==null?`${a}% and up`:`${a}–${b}%`,v=>`${Math.round(v)}% humidity${v<50?' (dry air, weakens storms)':v<65?' (somewhat dry)':' (moist, helps storms)'}`,'Average humidity about 10,000 to 18,000 ft up (700–500 mb). Brown is dry air that chokes hurricanes; green is moist air that feeds them.']};
+async function xTropFile(n){ if(!XS.cache.has(n)) XS.cache.set(n,fetch(`trop/${n}.json?v=${GR.days?.[0]||''}`).then(r=>r.ok?r.json():null).catch(()=>null)); return XS.cache.get(n) }
+function xTropImage(o,tb){ const merc=la=>Math.log(Math.tan(Math.PI/4+la*Math.PI/360)), inv=y=>(2*Math.atan(Math.exp(y))-Math.PI/2)*180/Math.PI;
+  const s=o.lat0-o.step/2, n=o.lat0+o.step*(o.nr-.5), H=Math.round(o.nr*1.15), cv=document.createElement('canvas'); cv.width=o.nc; cv.height=H; const c=cv.getContext('2d'), img=c.createImageData(o.nc,H), ys=merc(s), yn=merc(n), RGB=tb.map(([t,h])=>[t,parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)]);
+  for(let y=0;y<H;y++){ const la=inv(yn-(y+.5)*(yn-ys)/H), r=Math.min(o.nr-1,Math.max(0,Math.round((la-o.lat0)/o.step)));
+    for(let x=0;x<o.nc;x++){ const v=o.b[r*o.nc+x], q=(y*o.nc+x)*4; if(v===255){img.data[q+3]=0; continue} let k=0; for(let j=0;j<RGB.length;j++) if(v>=RGB[j][0]) k=j; img.data[q]=RGB[k][1]; img.data[q+1]=RGB[k][2]; img.data[q+2]=RGB[k][3]; img.data[q+3]=200 } }
+  c.putImageData(img,0,0); return L.imageOverlay(cv.toDataURL(),[[s,o.lon0-o.step/2],[n,o.lon0+o.step*(o.nc-.5)]],{interactive:false,pane:'overlayPane'}) }
+async function xTrop(k,tab){
+  if(!XS.home){ XS.home=[map.getCenter(),map.getZoom()]; map.fitBounds([[3,-140],[50,-15]],{animate:false}) }
+  const ix=await xTropFile('index'), fr=ix?.frames||[]; if(!fr.length){ panel(typeCtl()+'<p class="note">No data yet. It refreshes once a day.</p>',[]); status('No data yet.'); return }
+  const kind=k==='shr'?'shear':'dry', opts=await Promise.all(fr.map(async f=>[f,(await xTropFile(kind+'_'+f))?.label||f]));
+  panel(typeCtl()+sel('xf','Showing',opts)+'<p class="note" style="margin:6px 0 0">Click the ocean for a value.</p>',[]);
+  if(tab==='weekly'&&fr.includes('wk1')) $('xf').value='wk1';
+  const show=async()=>{ const f=$('xf').value, o=await xTropFile(kind+'_'+f); if(!o){ status('No data for this time yet.'); return }
+    if(!o.b) o.b=b64(o.a); clear(); clearGrid(); const [nm,tb,lf,tip,note]=XTR[k]; overlay=xTropImage(o,tb).addTo(map); XS.trop={o,tip};
+    $('leg').innerHTML=legend(tb.map(([t,c],i)=>[c,lf(t,i<tb.length-1?tb[i+1][0]:null)]).reverse(),`${nm}, ${o.label}`)+`<p class="note">${note}</p>`;
+    $('src').textContent='Source: GEFS model (NOAA), the same model behind the app’s forecast.'; status(`${nm}: ${o.label}.`) };
+  $('xf').onchange=show; await show() }
+map.on('click',e=>{ if(!XS.trop||!XTROP.includes(TYPE)) return; const o=XS.trop.o, r=Math.round((e.latlng.lat-o.lat0)/o.step), c=Math.round((e.latlng.lng-o.lon0)/o.step); if(r<0||c<0||r>=o.nr||c>=o.nc) return; const v=o.b[r*o.nc+c]; if(v===255) return;
+  XS.pop=L.popup({closeButton:false,autoPan:false}).setLatLng(e.latlng).setContent(`<b>${esc(XS.trop.tip(v))}</b>`).openOn(map) });
+['hourly','daily','weekly','monthly','seasonal','normal'].forEach(k=>{ const f=TABS[k]; TABS[k]=function(){ if(XT[TYPE]) return xTab(k); return f.apply(this,arguments) } });
+
 const TABNAMES=[['threats',"Today's Threats"],['hourly','Hourly'],['daily','Daily'],['weekly','Weekly'],['monthly','Monthly'],['seasonal','Looking Ahead'],['normal','Average Year']];
 $('tabs').innerHTML=TABNAMES.map(([k,n])=>`<button role="tab" id="tab-${k}" aria-selected="false">${n}</button>`).join('');
-function go(k){ stopPlay(); if(SND.card) SND.card.style.display='none'; if(TYPE!=='sst'&&typeof sstOff==='function') sstOff(); if(k!=='tropics'&&TYPE==='current') setType('named_storm'); haHome(); if(k==='seasonal'&&!/^an_/.test(TOOL||'')) delete PICK['seasonal:av']; if(k==='threats'&&TOOL!=='radar') delete PICK['threats:tv']; TAB=k; if(TOOL==='radar'&&k!=='threats'||TOOL==='snd'&&!['daily','hourly'].includes(k)||/^an_/.test(TOOL||'')&&k!=='seasonal') TOOL=null; syncBar(); TABNAMES.forEach(([x])=>$('tab-'+x).setAttribute('aria-selected',x===k));clear();showWWA(false);req++; if(k==='tropics'){if(!tcHome) tcHome=[map.getCenter(),map.getZoom()]} else if(tcHome){map.setView(tcHome[0],tcHome[1],{animate:false}); tcHome=null} TABS[k]();meUpdate();try{localStorage.setItem('sw-tab2',k)}catch(e){} $('tab-'+k)?.scrollIntoView({block:'nearest',inline:'center'})}
+function go(k){ stopPlay(); if(SND.card) SND.card.style.display='none'; if(typeof xOff==='function') xOff(XTROP.includes(TYPE)); if(TYPE!=='sst'&&typeof sstOff==='function') sstOff(); if(k!=='tropics'&&TYPE==='current') setType('named_storm'); haHome(); if(k==='seasonal'&&!/^an_/.test(TOOL||'')) delete PICK['seasonal:av']; if(k==='threats'&&TOOL!=='radar') delete PICK['threats:tv']; TAB=k; if(TOOL==='radar'&&k!=='threats'||TOOL==='snd'&&!['daily','hourly'].includes(k)||/^an_/.test(TOOL||'')&&k!=='seasonal') TOOL=null; syncBar(); TABNAMES.forEach(([x])=>$('tab-'+x).setAttribute('aria-selected',x===k));clear();showWWA(false);req++; if(k==='tropics'){if(!tcHome) tcHome=[map.getCenter(),map.getZoom()]} else if(tcHome){map.setView(tcHome[0],tcHome[1],{animate:false}); tcHome=null} TABS[k]();meUpdate();try{localStorage.setItem('sw-tab2',k)}catch(e){} $('tab-'+k)?.scrollIntoView({block:'nearest',inline:'center'})}
 TABNAMES.forEach(([k])=>$('tab-'+k).onclick=()=>go(k));
 status('Loading state outlines…');
 fetch('https://cdn.jsdelivr.net/npm/us-atlas@3.0.1/states-10m.json').then(r=>r.json()).then(us=>{
