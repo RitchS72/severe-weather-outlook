@@ -133,3 +133,4 @@ Dec 18, 2026: sea surface temperature (Hurricanes menu, first item)
   Flags stay put and update when you change the day, week or month. Not a tested forecast: the ocean changes slowly, so the forecasts mostly follow the analysis.
 - Dec 18: the scorecard box was taken off Today's Threats at Ritch's request; scorecard.json is still made each run.
 - Dec 18: Tools button next to Storm Type: sea surface temperature, high and low temperature (moved out of Storm Type), simulated radar, soundings (work with any storm type once picked), analog years for severe weather and hurricanes.
+- Dec 18: the Tools menu shows only the tools for the storm type picked (all of them on Today's Threats).

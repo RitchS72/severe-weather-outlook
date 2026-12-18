@@ -607,6 +607,8 @@ let TYPE='torn', TAB='threats', TOOL=null, LASTTYPE='torn'; try{const t=localSto
 const typeCtl=()=>`<h2>${esc(typeName(TYPE))}</h2><input type="hidden" id="h" value="${TYPE}">`;
 function setType(k){ TYPE=k; if(!TOOLT.includes(k)) LASTTYPE=k; try{localStorage.setItem('sw-type',k)}catch(e){} syncBar() }
 const TOOLS=[['sst','Sea surface temperature','Sea temps'],['tmax','High temperature','High temp'],['tmin','Low temperature','Low temp'],['radar','Simulated radar','Radar'],['snd','Soundings','Soundings'],['an_sev','Analog years: severe weather','Analogs'],['an_hur','Analog years: hurricanes','Analogs']];
+const TOOLFOR={Tornadoes:['radar','snd','an_sev'],Hurricanes:['sst','an_hur','radar'],'Winter Storms':['tmax','tmin','snd','radar'],Rain:['radar','snd','an_sev'],Hail:['radar','snd','an_sev'],Wind:['radar','snd','an_sev']};
+const toolsNow=()=>{ const g=MENU[typeGroup(TOOLT.includes(TYPE)?LASTTYPE:TYPE)]; const keep=TAB==='threats'&&TOOL!=='radar'||!g?null:TOOLFOR[g[0]]; return keep?TOOLS.filter(t=>keep.includes(t[0])):TOOLS };      // only the tools that go with the storm type (all of them on Today's Threats)
 function syncBar(){ const t=TOOLS.find(x=>x[0]===(TOOLT.includes(TYPE)?TYPE:TOOL)); $('tln').textContent=t?t[2]:'Choose'; $('stn').textContent=TOOLT.includes(TYPE)?'Pick one':TAB==='threats'&&TOOL!=='radar'?'All types':typeName(TYPE) }
 function pickTool(k){ const day=()=>TAB==='threats'||TAB==='tropics'||TAB==='normal'&&k==='snd'?'daily':TAB; TOOL=k;
   if(TOOLT.includes(k)){ setType(k); go(day()) }
@@ -616,7 +618,7 @@ function pickTool(k){ const day=()=>TAB==='threats'||TAB==='tropics'||TAB==='nor
   syncBar() }
 function toolMenu(open){ const m=$('stm'), b=$('tl'); if(!open){ if(m.dataset.kind==='tools') m.hidden=true; b.setAttribute('aria-expanded','false'); return }
   $('st').setAttribute('aria-expanded','false'); const cur=TOOLT.includes(TYPE)?TYPE:TOOL;
-  m.innerHTML=TOOLS.map(([k,t])=>`<button type="button" data-t="${k}" aria-pressed="${k===cur}">${esc(t)}</button>`).join(''); m.dataset.kind='tools';
+  m.innerHTML=toolsNow().map(([k,t])=>`<button type="button" data-t="${k}" aria-pressed="${k===cur}">${esc(t)}</button>`).join(''); m.dataset.kind='tools';
   m.querySelectorAll('[data-t]').forEach(x=>x.onclick=()=>{ toolMenu(false); pickTool(x.dataset.t); $('tl').focus({preventScroll:true}) });
   m.hidden=false; const r=b.getBoundingClientRect(); m.style.left=Math.max(8,Math.min(r.left,innerWidth-m.offsetWidth-8))+'px'; m.style.top=(r.bottom+4)+'px'; b.setAttribute('aria-expanded','true') }
 function typeMenu(open){ const m=$('stm'), b=$('st'); if(!open){ if(m.dataset.kind!=='tools') m.hidden=true; b.setAttribute('aria-expanded','false'); return} m.dataset.kind='types'; $('tl').setAttribute('aria-expanded','false');
