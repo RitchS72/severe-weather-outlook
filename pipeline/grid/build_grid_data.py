@@ -55,6 +55,14 @@ for i,d in enumerate(days[:8]):
         L[k]['tmax']=enct(c2f(PT2['tmax'][i])); L[k]['tmin']=enct(c2f(PT2['tmin'][i])); S[k]['tmax']=S[k]['tmin']=TSRC
     else:
         L[k]['tmax']=enct(c2f(tnorm('tmax',[d]))); L[k]['tmin']=enct(c2f(tnorm('tmin',[d]))); S[k]['tmax']=S[k]['tmin']='nclim'
+# Strong (EF2+) tornadoes 2 days out: half the tornado forecast times the usual EF2+ share of tornadoes, half the usual EF2+ odds.
+# Tested on every morning of Jan-Aug 2026 (30 EF2+ days): 0.3% better than the usual odds, better in 100% of resamples (1 day out: 0.5%, 99%).
+# Days 3-7 stay on the usual odds until enough saved forecasts (all 8 days kept since Dec 16, 2026) can test them.
+if pred is not None:
+    for i in(2,):
+        k=f'day{i}'; j=doy(days[i])
+        if S[k].get('torn_ef2plus')=='normal_fc' and S[k].get('torn') not in ('normal','normal_fc'):
+            sh=np.where(C[0,j]>1e-5,C[1,j]/np.maximum(C[0,j],1e-6),0); L[k]['torn_ef2plus']=encp(.5*(pred['day'][0,i]*sh+C[1,j])); S[k]['torn_ef2plus']='ef2_fc'
 for w,(a,b) in win.items():
     L[w]={}; S[w]={}
     for h,n in enumerate(HZ):

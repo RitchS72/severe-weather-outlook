@@ -84,3 +84,7 @@ Dec 17, 2026: an outlook for every month (Monthly and Looking Ahead)
 Dec 17, 2026: the rest of this month (Monthly tab, first choice)
 - Today through the last day of the month, every type. Days 1-7 and week 2 come from the tested forecast layers where they have an edge; all other days are the usual moved by this month's outlook. Rain and snow inches: the 7-day totals, then the usual moved by this month's outlook.
 - Scored on 2026 storms (Jan-Nov, every start day, only the first 3 forecast days used because that is what was archived): better than the usual by 0.7% (22+ days left) to 3.7% (4-7 days left) for tornadoes, 2.4% to 10.1% for hail, 2.6% to 9.0% for wind. Winter types, rain, snow and tropical were not scored for the rest of the month as a whole; their pieces were tested on their own.
+
+Dec 17, 2026 (evening): strong tornadoes 2 days out
+- Day 2 EF2+ = half (tornado forecast x usual EF2+ share of tornadoes) + half usual EF2+ odds (src ef2_fc). Every morning of Jan-Aug 2026, 30 EF2+ days: +0.32% vs the usual, better in 100% of resamples.
+- Ice storms days 2-7: no saved forecast history to test against yet, so they stay on the usual odds.
