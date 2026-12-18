@@ -88,3 +88,9 @@ Dec 17, 2026: the rest of this month (Monthly tab, first choice)
 Dec 17, 2026 (evening): strong tornadoes 2 days out
 - Day 2 EF2+ = half (tornado forecast x usual EF2+ share of tornadoes) + half usual EF2+ odds (src ef2_fc). Every morning of Jan-Aug 2026, 30 EF2+ days: +0.32% vs the usual, better in 100% of resamples.
 - Ice storms days 2-7: no saved forecast history to test against yet, so they stay on the usual odds.
+
+Dec 17, 2026 (night): week 2 from NOAA's 35-day GEFS runs
+- research/gefs35.py pulled the 2000-2019 weekly 35-day reforecasts (5 members, 1043 runs) on GitHub (workflow research.yml); grid/gefs35_live.py pulls today's run the same way.
+- Week 2 tornado, wind, 2 in hail and 65 kt wind now use it (src w35, model in grid/w35_model.npz). Held-out 2016-2019: wind +1.25%, tornado +0.78%, 2 in hail +0.54%, 65 kt wind +0.35%, all better in 98-100% of resamples. Hail (all sizes) +0.02% and EF2+ +0.34% (86%) did not pass and stay on the usual.
+- Weeks 3 and 4, cell by cell and with regional averages: none beat the usual on 2016-2019. They stay on the usual odds.
+- Day 1 wind and hail in the cool season: the app is about even with SPC (scorecard). Still to do.

@@ -27,6 +27,8 @@ if [ -n "$NH" ]; then HRRR_D=${NH% *}; HRRR_C=${NH#* }; fi
 if [ -n "$GEFS" ] || [ ! -f pred_gefs.npz ] || [ ! -f pred_extra.npz ] || [ ! -f pred_trop.npz ]; then     # snow, freezing rain, EF3+ and tropical odds must be kept with the rest
   OMP_NUM_THREADS=2 python3 predict_gefs.py $GEFS
 fi
+# week 2 from the 35-day GEFS run, once per run
+python3 -c "import numpy as np,sys; sys.exit(0 if str(np.load('w35_live.npz')['run'])==str(np.load('pred_gefs.npz',allow_pickle=True)['run']) else 1)" 2>/dev/null || timeout 400 python3 gefs35_live.py $(python3 -c "import numpy as np; print(np.load('pred_gefs.npz',allow_pickle=True)['run'])") || rm -f w35_live.npz
 timeout 600 python3 track.py before || true      # score finished days, relearn weekly, fetch the trial models when needed
 if [ -n "$HRRR_D" ]; then
   PREV=$(python3 -c "import datetime as dt; t=dt.datetime.strptime('$HRRR_D $HRRR_C','%Y-%m-%d %H')-dt.timedelta(hours=6); print(t.strftime('%Y-%m-%d %H'))")

@@ -243,6 +243,23 @@ normal_day0['named_storm']=encp(CTS[doy(days[0])])
 for h,n in enumerate(XN): normal_day0[n]=encp(CXE[h,doy(days[0])])
 import os as _os
 score=json.load(open('/home/claude/grid/score_log_summary.json')) if _os.path.exists('/home/claude/grid/score_log_summary.json') else {}
+# Week 2 from the 35-day GEFS (5 members): ingredients against their usual for the time of year, added to the usual odds.
+# Trained on 2000-2015, tested on 2016-2019 (208 runs): wind +1.25%, tornadoes +0.78%, 2 in hail +0.54%, 65 kt wind +0.35% (better in 98-100% of resamples).
+# Weeks 3-4 did not beat the usual, so they stay on it.
+try:
+    W5=np.load('/home/claude/grid/w35_live.npz'); WM=np.load('/home/claude/grid/w35_model.npz')
+    if str(W5['run'])==str(days[0]) and np.isfinite(W5['mean'][0]).all():
+        x=W5['mean'][0].astype(np.float64).copy(); dy=days[0].timetuple().tm_yday
+        for i in range(7): x[:,i]=np.log1p(np.clip(x[:,i],0,None))
+        hh=np.array([1]+[f(2*np.pi*k*dy/365.25) for k in(1,2,3) for f in(np.sin,np.cos)]); a5=np.clip((x.ravel()-hh@WM['B'])/WM['s'],-4,4).reshape(C.shape[-1],-1)
+        sn=np.array([np.sin(2*np.pi*dy/365.25),np.cos(2*np.pi*dy/365.25)]); D5=np.concatenate([a5,a5[:,[0,3,5,7,10]]*sn[0],a5[:,[0,3,5,7,10]]*sn[1]],1)
+        for n in('torn','hail_2in','wind','wind_65kt'):
+            if f'b_{n}' not in WM.files or S['wk2'].get(n) not in('normal','normal_fc'): continue
+            b=WM[f'b_{n}']; u=1-np.prod(1-np.stack([C[HZ.index(n)][min(d.timetuple().tm_yday,366)] for d in rng(*win['wk2'])]),0); u=np.clip(u,1e-6,1-1e-6)
+            L['wk2'][n]=encp(1/(1+np.exp(-(np.log(u/(1-u))+D5@b[1:]+b[0])))); S['wk2'][n]='w35'
+        print('week 2 from the 35-day GEFS:',sorted(n for n in S['wk2'] if S['wk2'][n]=='w35'))
+except FileNotFoundError: pass
+except Exception as e: print('no 35-day week 2',repr(e))
 # ---------- An outlook for every month ahead: the types that follow tornadoes, hail, wind, snow and the hurricane season ----------
 LRR={k:{} for k,_ in months}; LRP={k:{} for k,_ in months}; LRW={k:{} for k,_ in months}
 def keep(k,t,r,prev,w):
