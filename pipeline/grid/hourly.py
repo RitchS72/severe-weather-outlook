@@ -4,7 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0,'/home/claude/hrrr'); sys.path.insert(0,'/home/claude/grid'); sys.path.insert(0,'/home/claude/gefs')
 import hrrrfeat as HR, gefsfeat as g, gridfeat as G
 B='https://noaa-hrrr-bdp-pds.s3.amazonaws.com'
-F={'refc':('REFC','entire atmosphere','inst','max'),'tmp':('TMP','2 m above ground','inst','mean'),'gust':('GUST','surface','inst','max'),
+F={'refc':('REFC','entire atmosphere','inst','max'),'tmp':('TMP','2 m above ground','inst','mean'),'dpt':('DPT','2 m above ground','inst','mean'),'gust':('GUST','surface','inst','max'),
    'uh':('MXUPHL','5000-2000 m above ground','max','max'),'hail':('HAIL','surface','max','max'),
    'crain':('CRAIN','surface','inst','mean'),'csnow':('CSNOW','surface','inst','mean'),'cfrzr':('CFRZR','surface','inst','mean'),'cicep':('CICEP','surface','inst','mean'),
    'pwat':('PWAT','entire atmosphere (considered as a single layer)','inst','mean')}
@@ -48,11 +48,12 @@ def enc(a): return base64.b64encode(np.clip(np.round(a),0,255).astype(np.uint8).
 if __name__=='__main__':
     t=latest(); hrs=list(range(1,19))
     with ThreadPoolExecutor(6) as ex: R=dict(ex.map(lambda f: one(t,f),hrs))
-    L={'radar':[],'temp':[],'gust':[],'rot':[],'hail':[],'ptype':[],'pwat':[]}
+    L={'radar':[],'temp':[],'gust':[],'rot':[],'hail':[],'ptype':[],'pwat':[],'dew':[]}
     for f in hrs:
         o=R[f]
         L['radar'].append(enc(np.maximum(o['refc'],0)))
         L['temp'].append(enc((o['tmp']-273.15)*9/5+32+60))
+        L['dew'].append(enc((o['dpt']-273.15)*9/5+32+40) if 'dpt' in o else '')      # dew point, F+40
         L['gust'].append(enc(o['gust']*2.237))
         L['rot'].append(enc(o['uh']))
         L['hail'].append(enc(o['hail']*39.37*50))           # inches*50

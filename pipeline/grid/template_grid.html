@@ -602,16 +602,16 @@ const MENU=[['Tornadoes','#d7191c',[['torn','All tornadoes'],['torn_ef2plus','EF
  ['Hail','#1a9641',[['hail','All hail'],['hail_2in','Large hail (2"+)']]],
  ['Wind','#2b83ba',[['wind','Damaging wind'],['wind_65kt','Severe wind (75+ mph)']]]];
 const typeName=k=>k==='surge'?'Storm surge':k==='current'?'Current Storms':k==='sst'?'Sea surface temperature':typeof XT!=='undefined'&&XT[k]?XT[k]:HN[k][1], typeGroup=k=>MENU.findIndex(g=>g[2].some(x=>x[0]===k));
-const TOOLT=['sst','tmax','tmin','prm','trk','ini','shr','dry','pty','pwt','ffl'];      // map types that live under Tools
+const TOOLT=['sst','tmax','tmin','dew','prm','trk','ini','shr','dry','pty','pwt','ffl'];      // map types that live under Tools
 let TYPE='torn', TAB='threats', TOOL=null, LASTTYPE='torn'; try{const t=localStorage.getItem('sw-type'); if(t&&(typeGroup(t)>=0||TOOLT.includes(t))) TYPE=t}catch(e){}
 const typeCtl=()=>`<h2>${esc(typeName(TYPE))}</h2><input type="hidden" id="h" value="${TYPE}">`;
 function setType(k){ TYPE=k; if(!TOOLT.includes(k)) LASTTYPE=k; try{localStorage.setItem('sw-type',k)}catch(e){} syncBar() }
-const TOOLS=[['sst','Sea surface temperature','Sea temps'],['tmax','High temperature','High temp'],['tmin','Low temperature','Low temp'],['radar','Simulated radar','Radar'],['snd','Soundings','Soundings'],['prm','Storm ingredients (CAPE, shear, helicity…)','Ingredients'],['trk','Model storm tracks','Storm tracks'],['ini','Storm start times and cap','Start times'],['shr','Wind shear','Wind shear'],['dry','Dry air','Dry air'],['pty','Precipitation type and freezing line','Precip type'],['pwt','Moisture (precipitable water)','Moisture'],['ffl','Flash flooding','Flash flood'],['an_sev','Analog years: severe weather','Analogs'],['an_hur','Analog years: hurricanes','Analogs']];
-const TOOLFOR={Tornadoes:['radar','snd','prm','trk','ini','an_sev'],Hurricanes:['sst','shr','dry','an_hur','radar'],'Winter Storms':['pty','tmax','tmin','snd','radar'],Rain:['radar','pwt','ffl','snd','an_sev'],Hail:['radar','snd','prm','trk','ini','an_sev'],Wind:['radar','snd','prm','trk','ini','an_sev']};
+const TOOLS=[['sst','Sea surface temperature','Sea temps'],['tmax','High temperature','High temp'],['tmin','Low temperature','Low temp'],['radar','Simulated radar','Radar'],['snd','Soundings','Soundings'],['dew','Dew point','Dew point'],['prm','Storm ingredients (CAPE, shear, helicity…)','Ingredients'],['trk','Model storm tracks','Storm tracks'],['ini','Storm start times and cap','Start times'],['shr','Wind shear','Wind shear'],['dry','Dry air','Dry air'],['pty','Precipitation type and freezing line','Precip type'],['pwt','Moisture (precipitable water)','Moisture'],['ffl','Flash flooding','Flash flood'],['an_sev','Analog years: severe weather','Analogs'],['an_hur','Analog years: hurricanes','Analogs']];
+const TOOLFOR={Tornadoes:['radar','snd','dew','prm','trk','ini','an_sev'],Hurricanes:['sst','shr','dry','an_hur','radar'],'Winter Storms':['pty','tmax','tmin','snd','radar'],Rain:['radar','dew','pwt','ffl','snd','an_sev'],Hail:['radar','snd','dew','prm','trk','ini','an_sev'],Wind:['radar','snd','dew','prm','trk','ini','an_sev']};
 const toolsNow=()=>{ const g=MENU[typeGroup(TOOLT.includes(TYPE)?LASTTYPE:TYPE)]; const keep=TAB==='threats'&&TOOL!=='radar'||!g?null:TOOLFOR[g[0]]; return keep?TOOLS.filter(t=>keep.includes(t[0])):TOOLS };      // only the tools that go with the storm type (all of them on Today's Threats)
 function syncBar(){ const t=TOOLS.find(x=>x[0]===(TOOLT.includes(TYPE)?TYPE:TOOL)); $('tln').textContent=t?t[2]:'Choose'; $('stn').textContent=TOOLT.includes(TYPE)?'Pick one':TAB==='threats'&&TOOL!=='radar'?'All types':typeName(TYPE) }
 function pickTool(k){ const day=()=>TAB==='threats'||TAB==='tropics'||TAB==='normal'&&k==='snd'?'daily':TAB; TOOL=k;
-  if(TOOLT.includes(k)){ setType(k); go(['prm','trk','ini','pty','pwt'].includes(k)?(['hourly','daily'].includes(TAB)?TAB:'hourly'):['shr','dry'].includes(k)?(['daily','weekly'].includes(TAB)?TAB:'daily'):k==='ffl'?'daily':day()) }
+  if(TOOLT.includes(k)){ setType(k); go(['prm','trk','ini','pty','pwt'].includes(k)?(['hourly','daily'].includes(TAB)?TAB:'hourly'):['shr','dry'].includes(k)?(['daily','weekly'].includes(TAB)?TAB:'daily'):k==='ffl'?'daily':k==='dew'?(['hourly','daily','weekly','monthly'].includes(TAB)?TAB:'daily'):day()) }
   else if(k==='radar'){ if(TOOLT.includes(TYPE)) setType(LASTTYPE); TOOL='radar'; try{sessionStorage.setItem('sw-tv','radar')}catch(e){} go('threats') }
   else if(k==='snd'){ if(TOOLT.includes(TYPE)) setType(LASTTYPE); TOOL='snd'; if(!['daily','hourly'].includes(TAB)) PICK['daily:d']='1'; go(['daily','hourly'].includes(TAB)?TAB:'daily'); status('Soundings: click or tap a spot on the map. Tomorrow (Daily tab) has one for every hour.') }
   else { const ok=['torn','torn_ef2plus','hail','wind','rain_in','rain_heavy','named_storm','hurricane']; setType(k==='an_hur'?(['hurricane','named_storm'].includes(TYPE)?TYPE:'named_storm'):(ok.includes(TYPE)&&!['hurricane','named_storm'].includes(TYPE)?TYPE:'torn')); TOOL=k; PICK['seasonal:av']='short'; go('seasonal') }
@@ -1053,7 +1053,7 @@ map.on('click',e=>{ if(TYPE!=='sst'||!SST.frame) return; const v=sstAt(SST.frame
 ['hourly','daily','weekly','monthly','seasonal','normal'].forEach(k=>{ const f=TABS[k]; TABS[k]=function(){ if(TYPE==='sst') return sstTab(k); return f.apply(this,arguments) } });
 
 // ---------- More tools: built on the app's own odds and the HRRR/GEFS model data the app uses ----------
-const XT={prm:'Storm ingredients',trk:'Model storm tracks',ini:'Storm start times and cap',shr:'Wind shear',dry:'Dry air',pty:'Precipitation type',pwt:'Moisture (precipitable water)',ffl:'Flash flooding'};
+const XT={dew:'Dew point',prm:'Storm ingredients',trk:'Model storm tracks',ini:'Storm start times and cap',shr:'Wind shear',dry:'Dry air',pty:'Precipitation type',pwt:'Moisture (precipitable water)',ffl:'Flash flooding'};
 const XS={layer:null, pop:null, home:null, trop:null, file:null, what:null, cache:new Map()};
 const XTROP=['shr','dry'];
 function xOff(keepView){ if(XS.layer){map.removeLayer(XS.layer); XS.layer=null} if(XS.pop){map.closePopup(XS.pop); XS.pop=null} XS.trop=null; XS.file=null; if(!keepView&&XS.home){ map.setView(XS.home[0],XS.home[1],{animate:false}); XS.home=null } }
@@ -1109,6 +1109,7 @@ async function xTab(tab){
   const k=TYPE; status('Loading…'); if(XS.layer){map.removeLayer(XS.layer); XS.layer=null}
   if(XTROP.includes(k)) return xTrop(k,tab);
   if(k==='ffl') return xFlood(tab);
+  if(k==='dew') return xDew(tab);
   const snd=k==='prm', T=snd?await xSndTimes():await xSfcTimes();
   if(!T.length){ panel(typeCtl()+'<p class="note">No model data for this yet. It refreshes every hour.</p>',[]); status('No model data yet.'); return }
   let extra='';
@@ -1192,6 +1193,55 @@ async function xFlood(tab){
     $('leg').innerHTML=`<div class="legend"><b>Rain it takes to cause flash flooding in ${esc(lab)}</b>${[['#8b008b','5 in or more'],['#902cee','4–5 in'],['#0000ff','3–4 in'],['#00eeee','2.5–3 in'],['#1e90ff','2–2.5 in'],['#008b00','1.5–2 in'],['#7fff00','1–1.5 in'],['#ffff00','0.75–1 in'],['#ffd700','0.5–0.75 in'],['#ff0000','0.25–0.5 in'],['#ffffff','Under 0.25 in']].map(([c,t])=>`<div><i style="background:${c};border:1px solid #bbb"></i>${t}</div>`).join('')}</div><p class="note">Low numbers mean the ground is already wet: less rain will flood. Compare with the app’s rain forecast.</p>`;
     $('src').textContent='Source: NWS River Forecast Centers flash flood guidance (live).'; status(`Rain it takes to flood, ${lab}.`) };
   if(PICK['x:ffl:xv']) $('xv').value=PICK['x:ffl:xv']; ['xv','d','xg'].forEach(id=>$(id).onchange=show); await show() }
+// Dew point tool: Hourly from HRRR (next 18 hours, then tomorrow every hour from the soundings); Daily, Weekly and Monthly from the
+// GEFS 2 m moisture the app's own day-ahead and week-2 models use (each storm day's high dew point), with the usual from 20 years
+// of the same model's history.
+const DEWB=[[-40,'#f1ebdc'],[30,'#e0cfa4'],[40,'#c7e9c0'],[50,'#74c476'],[55,'#31a354'],[60,'#006d2c'],[65,'#1f78b4'],[70,'#6a3d9a']];
+const DEWA=[[-99,'#8c510a'],[-10,'#d8b365'],[-5,'#f3e3bd'],[-2,'#eeeeee'],[2,'#c7eae5'],[5,'#5ab4ac'],[10,'#01665e']];
+async function xDewFile(){ if(!XS.dew) XS.dew=fetch(`dew/dew.json?v=${GR.days?.[0]||''}`).then(r=>r.ok?r.json():null).catch(()=>null); return XS.dew }
+const dewDec=s=>Array.from(b64(s),v=>v===255?NaN:v-40);
+function dewLeg(rel,title){ return rel?legend(['10° or more drier than usual','5–10° drier','2–5° drier','Near usual','2–5° more humid','5–10° more humid','10° or more humid'].map((t,i)=>[DEWA[i][1],t]).reverse(),title)
+  :legend(DEWB.map(([t,c],i)=>[c,i===0?'Under 30°F':i<DEWB.length-1?`${t}–${DEWB[i+1][0]}°F`:`${t}°F and up`]).reverse(),title) }
+function dewDraw(v,u,title,src,note){
+  const rel=$('xv')&&$('xv').value==='rel'&&u, show=rel?v.map((x,i)=>isNaN(x)||isNaN(u[i])?NaN:x-u[i]):v;
+  xGrid(show.map(x=>isNaN(x)?-999:x),xBins(rel?DEWA:DEWB),(x,i)=>`<b>Dew point ${Math.round(v[i])}°F</b>${u&&!isNaN(u[i])?`<br>Usual ${Math.round(u[i])}°F (${Math.abs(Math.round(v[i]-u[i]))}° ${v[i]>=u[i]?'above':'below'})`:''}<br><span style="color:var(--muted)">${esc(CNAMES[i]||'')}</span>`);
+  $('leg').innerHTML=dewLeg(rel,title)+`<p class="note">${note||'55°F and up is enough moisture for severe storms; 65°F and up favors tornadoes.'}</p>`; $('src').textContent=src; status(title+'.') }
+async function xDew(tab){
+  if(tab==='hourly'){
+    const T=await xSfcTimes(); if(!T.length){ panel(typeCtl()+'<p class="note">No model data yet.</p>',[]); return }
+    panel(typeCtl()+sel('xt','Time',T.map((t,j)=>[j,t.label])),[]);
+    const show=async()=>{ const t=T[+$('xt').value]; let v=null;
+      if(t.src==='h'&&HR.layers.dew?.[t.i]) v=dewDec(HR.layers.dew[t.i]);
+      else if(t.src==='t'){ const o=await sndFile(t.file); if(o){ v=CELLS.map((_,k)=>{ try{ const P=sndProfile(o,k); return P.length?P[0].d*1.8+32:NaN }catch(e){return NaN} }) } }
+      if(!v){ status('No dew points for this hour yet.'); return }
+      dewDraw(v,null,`Dew point, ${t.label}`,'Source: HRRR model (NOAA), the model behind the app’s Hourly tab.') };
+    $('xt').onchange=show; return show() }
+  const D=await xDewFile(); if(!D){ panel(typeCtl()+'<p class="note">No dew point forecast yet. It refreshes once a day.</p>',[]); status('No data yet.'); return }
+  const day=D.dates.map((d,i)=>[d,i]), at=new Map(day), U=new Map();
+  const dayV=i=>dewDec(D.day[i]), dayU=i=>dewDec(D.usual[i]);
+  const src='Source: GEFS model 2 m moisture (NOAA), the same ingredient the app’s own forecast uses. Usual: 20 years of the same model’s history.';
+  const avg=L=>{ const n=L.length; return L[0].map((_,k)=>{ let s=0,c=0; for(const a of L) if(!isNaN(a[k])){s+=a[k];c++} return c?s/c:NaN }) };
+  let opts=[], pick=null;
+  if(tab==='weekly'){ opts=[['wk1','Week 1 ('+fmtD(GR.win.wk1[0])+' – '+fmtD(GR.win.wk1[1])+')'],['wk2','Week 2 ('+fmtD(GR.win.wk2[0])+' – '+fmtD(GR.win.wk2[1])+')'],['wk34','Weeks 3–4 ('+fmtD(GR.win.wk34[0])+' – '+fmtD(GR.win.wk34[1])+')']];
+    pick=w=>{ const [a,b]=GR.win[w], ix=D.dates.filter(d=>d>=a&&d<=b).map(d=>at.get(d)); if(!ix.length) return null; return {v:avg(ix.map(dayV)),u:avg(ix.map(dayU)),title:'Average daily high dew point, '+opts.find(o=>o[0]===w)[1],note:ix.length<7&&w!=='wk34'||w==='wk34'&&ix.length<14?`The model reaches ${ix.length} of these days.`:null} } }
+  else if(tab==='monthly'){ opts=GR.months.map(m=>[m[0],m[1]]);
+    pick=m=>{ const now=new Date(), mk=m==='mrest'?`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`:(()=>{const d=new Date(Date.parse('1 '+m.slice(0,3)+' '+m.slice(3)));return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`})();
+      const mu=D.month_usual.find(x=>x[0]===mk); const first=m==='mrest'?new Date().toISOString().slice(0,10):mk+'-01';
+      const [y,mo]=mk.split('-').map(Number), nd=new Date(Date.UTC(y,mo,0)).getUTCDate(), all=[]; for(let i=1;i<=nd;i++){ const d=`${mk}-${String(i).padStart(2,'0')}`; if(d>=first) all.push(d) }
+      const have=all.filter(d=>at.has(d)), lab=opts.find(o=>o[0]===m)[1];
+      if(!have.length) return mu?{v:dewDec(mu[1]),u:dewDec(mu[1]),title:'Usual daily high dew point, '+lab,note:'Too far ahead for a dew point forecast, so this is the usual for the month.',plain:true}:null;
+      const mv=avg(have.map(d=>dayV(at.get(d)))), muv=avg(have.map(d=>dayU(at.get(d)))), uM=mu?dewDec(mu[1]):muv, w=have.length/all.length;
+      // days the model reaches use its forecast; the rest of the month uses the usual, shifted by nothing
+      const v=mv.map((x,k)=>w*x+(1-w)*(isNaN(uM[k])?x:uM[k])), u=muv.map((x,k)=>w*x+(1-w)*(isNaN(uM[k])?x:uM[k]));
+      return {v,u,title:'Average daily high dew point, '+lab,note:w<1?`The model reaches ${have.length} of ${all.length} days; the rest use the usual.`:null} } }
+  else { opts=dayOpts().opts.filter(([i])=>at.has(dayOpts().days[i])); const ds=dayOpts().days;
+    pick=i=>{ const j=at.get(ds[i]); return j==null?null:{v:dayV(j),u:dayU(j),title:'High dew point, '+fmtD(ds[i])} } }
+  if(!opts.length){ panel(typeCtl()+'<p class="note">No dew point forecast for these times yet.</p>',[]); return }
+  panel(typeCtl()+sel('xd',tab==='weekly'?'Week':tab==='monthly'?'Month':'Day',opts)+sel('xv','Show',[['amt','Dew point'],['rel','Compared with usual']]),[]);
+  if(PICK['x:dew:xv']) $('xv').value=PICK['x:dew:xv'];
+  const show=()=>{ PICK['x:dew:xv']=$('xv').value; const r=pick($('xd').value); if(!r){ status('No dew point forecast this far ahead yet.'); clearGrid(); $('leg').innerHTML=''; return }
+    $('xv').disabled=!!r.plain; if(r.plain) $('xv').value='amt'; dewDraw(r.v,r.u,r.title,src,r.note) };
+  $('xd').onchange=show; $('xv').onchange=show; show() }
 // hurricane tools: wind shear and dry air over the oceans, from GEFS
 const XTR={shr:['Wind shear',[[0,'#1a9850'],[10,'#91cf60'],[20,'#d9ef8b'],[30,'#fee08b'],[40,'#fc8d59'],[50,'#d73027'],[70,'#7f0000']],(a,b)=>b==null?`${a} kt and up`:`${a}–${b} kt`,v=>`${Math.round(v)} kt of shear${v<20?' (good for hurricanes)':v<30?' (marginal)':' (tears storms apart)'}`,'Shear is the change in wind between about 5,000 and 39,000 ft (850–200 mb). Under 20 kt lets hurricanes grow; over 30 kt tears them apart.'],
  dry:['Mid-level humidity',[[0,'#8c510a'],[30,'#bf812d'],[45,'#dfc27d'],[55,'#f6e8c3'],[65,'#c7eae5'],[75,'#5ab4ac'],[85,'#01665e']],(a,b)=>b==null?`${a}% and up`:`${a}–${b}%`,v=>`${Math.round(v)}% humidity${v<50?' (dry air, weakens storms)':v<65?' (somewhat dry)':' (moist, helps storms)'}`,'Average humidity about 10,000 to 18,000 ft up (700–500 mb). Brown is dry air that chokes hurricanes; green is moist air that feeds them.']};

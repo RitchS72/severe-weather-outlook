@@ -147,3 +147,11 @@ Dec 18, 2026: sea surface temperature (Hurricanes menu, first item)
   pw_clim.npz) and Flash flooding (the app's own flash flood odds, or NWS flash flood guidance 1-24 h).
   Data: hourly.json gained 'pwat' layers (1/50 in) and 'pwn' usual amounts; snd/*.json gained 's' (radar dBZ, rotation, precip type,
   precipitable water per square) so tomorrow's hours have them too. sndProfile now decodes a file once (was once per square).
+
+2026-12-19  Dew point tool (Tornadoes, Hail, Wind, Rain)
+  Hourly: HRRR 2 m dew point (new 'dew' layers in hourly.json, F+40), then tomorrow every hour from the soundings' surface dew point.
+  Daily/Weekly/Monthly: dewpt.py -> dew/dew.json, once a day: each storm day's (12Z-12Z) high dew point for 35 days from the GEFS
+  control's 2 m specific humidity - the same q2_max ingredient the app's day-ahead and week-2 models use - with each square's usual
+  surface pressure. Weeks average the days in GR.win; months blend the model's days with the usual for the rest; months past the model
+  show the usual. Usual: td_clim.npz, 2000-2019 GEFS reforecast lead-2 q2_max, 31-day smoothed, same conversion (so forecast and usual
+  match). "Compared with usual" view on Daily/Weekly/Monthly.

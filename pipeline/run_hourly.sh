@@ -54,6 +54,7 @@ timeout 300 python3 sounding.py daily || true      # one per day at 6 pm Central
 timeout 720 python3 sounding.py tomorrow || true      # tomorrow every hour (soundings plus radar, rotation, precip type, moisture), from each new HRRR 48-hour run
 timeout 240 python3 sst.py || true      # sea temperatures for the hurricane map, once a day
 timeout 240 python3 trop.py || true      # hurricane tools: wind shear and dry air from GEFS, once a day
+timeout 300 python3 dewpt.py || true      # dew point tool: 35 days of storm-day high dew points from GEFS, once a day
 python3 selfcheck.py check || true      # monthly: switch off any model layer that has stopped beating the usual
 python3 scorecard.py || rm -f scorecard.json      # this map against SPC on finished days
 RUNDATE=$(python3 -c "import numpy as np; print(np.load('pred.npz',allow_pickle=True)['run'])")
